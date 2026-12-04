@@ -170,6 +170,9 @@ def test_build_collision_params_and_simobject():
     with pytest.raises(ValueError):
         build_collision_params({"collision": {"restitution": 1.2}})
 
+    with pytest.raises(ValueError):
+        build_simobject(_minimal_obj_dict(collision={"mode": "bounce", "restituton": 0.8}))
+
     # Bezpośrednia walidacja CollisionParams: oba końce [0, 1] dozwolone, poza zakresem odrzucane
     assert CollisionParams(restitution=0.0).restitution == 0.0
     assert CollisionParams(restitution=1.0).restitution == 1.0
