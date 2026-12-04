@@ -2,7 +2,7 @@
 
 ## Źródło prawdy
 
-Zmiany dotyczące kolizji, odbić i sprężystości realizuj zgodnie z `docs/ODBICIA_PROJEKT.md`.
+Zmiany dotyczące kolizji, odbić i sprężystości realizuj zgodnie z `ODBICIA_PROJEKT.md`.
 Jeśli kod jest sprzeczny z tym dokumentem albo dokument jest niejasny, **zatrzymaj się i zapytaj** (post do koordynatora), zamiast zgadywać.
 Przed pracą przeczytaj sekcję 0 (decyzje) oraz sekcje związane ze swoim zadaniem (tabela „Podział prac").
 
@@ -24,8 +24,8 @@ To jest praca backendowa (fizyka, konfiguracja, testy): **nie rób zrzutów ekra
 ### Zasady dla koordynatora
 - Koordynator **nie pisze kodu** i nie edytuje plików projektu. Całą pracę techniczną (także szkielet pakietu, testy, scalanie) zlecaj workerom.
 - Pracuj w falach z sekcji „Fale". Nie dodawaj workera, dla którego nie ma jeszcze niezależnej pracy. Każdy worker kosztuje tokeny, nawet gdy czeka.
-- Autorów (workerzy edytujący kod) dodawaj z `workspace:"share"`, czyli każdy dostaje własną kopię repo. Weryfikatorów zostaw na `inherit`. Przed startem upewnij się, że `AGENTS.md` i `docs/ODBICIA_PROJEKT.md` są zacommitowane, żeby każda kopia je miała.
-- Brief jest publiczny, a worker nie widzi rozmowy z użytkownikiem. Każdy brief musi być samodzielny i zawierać: (1) własne pliki, (2) czego nie ruszać, (3) kontrakt (sygnatury, struktury), (4) sekcje `docs/ODBICIA_PROJEKT.md` do przeczytania oraz odsyłacz do tego pliku, (5) kryterium ukończenia. Nie wklejaj do briefów tego, co nie jest dla całego swarma.
+- Autorów (workerzy edytujący kod) dodawaj z `workspace:"share"`, czyli każdy dostaje własną kopię repo. Weryfikatorów zostaw na `inherit`. Przed startem upewnij się, że `AGENTS.md` i `ODBICIA_PROJEKT.md` są zacommitowane, żeby każda kopia je miała.
+- Brief jest publiczny, a worker nie widzi rozmowy z użytkownikiem. Każdy brief musi być samodzielny i zawierać: (1) własne pliki, (2) czego nie ruszać, (3) kontrakt (sygnatury, struktury), (4) sekcje `ODBICIA_PROJEKT.md` do przeczytania oraz odsyłacz do tego pliku, (5) kryterium ukończenia. Nie wklejaj do briefów tego, co nie jest dla całego swarma.
 - Do wcześniejszych postów odwołuj się numerem (`#4`), nie kopiuj ich treści.
 - Nie zmieniaj modeli workerów na własną rękę. Modele zmieniaj tylko na prośbę użytkownika albo przy wyczerpanej kwocie.
 - **Postęp i wznowienie:** po zakończeniu każdej fali zleć jednemu workerowi (np. `integrator` lub `verifier`) zaktualizowanie `docs/PROGRESS.md` i commit. Dzięki temu pracę da się wznowić w nowej sesji lub na innym koncie po wyczerpaniu kwoty (patrz „Wznawianie pracy").
@@ -43,7 +43,7 @@ Weryfikator czyta zmiany, uruchamia testy i sprawdza zachowanie, a **zgłasza b�
 
 ## Oszczędność tokenów (dla wszystkich)
 
-- **Czytaj tylko to, co potrzebne:** wskazane sekcje `docs/ODBICIA_PROJEKT.md` i własne pliki. Nie przeglądaj całego repo.
+- **Czytaj tylko to, co potrzebne:** wskazane sekcje `ODBICIA_PROJEKT.md` i własne pliki. Nie przeglądaj całego repo.
 - **Cicha tablica:** nie pisz postów ze statusem ani potwierdzeń. Pisz tylko przy `[done]`, blokadzie lub pytaniu. Odwołuj się do postów numerem (`#4`), nie kopiuj ich treści.
 - **Tanie testy:** w trakcie pracy uruchamiaj tylko testy własnego modułu (np. `PYTHONPATH=. pytest tests/collisions/test_impulse.py -q`). Pełny zestaw uruchom raz na koniec swojego zakresu (weryfikator również na koniec). W poście podawaj liczbę przechodzących testów i ewentualne błędy, bez wklejania całego wyjścia.
 - **Nie czytaj logów:** nie otwieraj ani nie wklejaj plików `.log.jsonl` (to tysiące linii). Do porównania logu referencyjnego użyj skryptu (hash lub `diff -q`).
@@ -68,7 +68,7 @@ Koordynator w nowej sesji nie pamięta poprzedniej. Stan pracy odtwarzaj wyłąc
 - Gałąź / ostatni commit: <nazwa> / <hash>
 - Fale ukończone: <0, 1, ...>
 - W toku: <worker: zadanie, stan, gdzie leży praca (gałąź/commit)>
-- Do zrobienia: <lista z numerami PR z docs/ODBICIA_PROJEKT.md>
+- Do zrobienia: <lista z numerami PR z ODBICIA_PROJEKT.md>
 - Testy: <liczba przechodzących>, log referencyjny bez zmian: tak/nie
 - Znane problemy i decyzje do podjęcia: <lista>
 ```
