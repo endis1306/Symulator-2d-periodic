@@ -41,6 +41,17 @@ To jest praca backendowa (fizyka, konfiguracja, testy): **nie rób zrzutów ekra
 ### Rola weryfikatora
 Weryfikator czyta zmiany, uruchamia testy i sprawdza zachowanie, a **zgłasza błędy autorowi po nazwie**. Sam niczego nie poprawia (dwóch workerów w jednym pliku to błąd do wyeliminowania). Sprawdza m.in.: `PYTHONPATH=. pytest -q tests`, log referencyjny bez zmian, zachowanie pędu i energii wg `e`, brak `destroyed`/`removed` dla `bounce`, poprawny odczyt przez `replay.py` przy `collision_events`.
 
+## Oszczędność tokenów (dla wszystkich)
+
+- **Czytaj tylko to, co potrzebne:** wskazane sekcje `docs/ODBICIA_PROJEKT.md` i własne pliki. Nie przeglądaj całego repo.
+- **Cicha tablica:** nie pisz postów ze statusem ani potwierdzeń. Pisz tylko przy `[done]`, blokadzie lub pytaniu. Odwołuj się do postów numerem (`#4`), nie kopiuj ich treści.
+- **Tanie testy:** w trakcie pracy uruchamiaj tylko testy własnego modułu (np. `PYTHONPATH=. pytest tests/collisions/test_impulse.py -q`). Pełny zestaw uruchom raz na koniec swojego zakresu (weryfikator również na koniec). W poście podawaj liczbę przechodzących testów i ewentualne błędy, bez wklejania całego wyjścia.
+- **Nie czytaj logów:** nie otwieraj ani nie wklejaj plików `.log.jsonl` (to tysiące linii). Do porównania logu referencyjnego użyj skryptu (hash lub `diff -q`).
+- **Limit prób:** jeśli ta sama poprawka nie przechodzi po 2 próbach, napisz do koordynatora zamiast iterować dalej.
+- **Tylko zakres:** nie dodawaj funkcji spoza PR 1–5 (tarcie, sub-stepping, torus, `convex` przed falą 3).
+- **Liczba workerów:** koordynator utrzymuje swarm możliwie małym (najwyżej 5 workerów naraz), nie dodaje workera bez niezależnej pracy i nie zabija tego, który może jeszcze coś przejąć, a czeka bez kosztu.
+- **Krótki `docs/PROGRESS.md`:** kilka linii na falę, bez opisów historii.
+
 ## Wznawianie pracy (nowa sesja, inne konto, wyczerpana kwota)
 
 Koordynator w nowej sesji nie pamięta poprzedniej. Stan pracy odtwarzaj wyłącznie z repo:

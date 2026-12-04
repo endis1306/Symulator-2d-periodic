@@ -83,6 +83,47 @@ def _offset_moved_shape(moved_shape: Any, offset: Vec) -> Any:
     return _translate_moved_shape(moved_shape, float(offset[0]), float(offset[1]))
 
 
+def _collect_candidate_pairs(
+    bodies: Sequence[SolverBody],
+    boundary: Optional[Boundary],
+) -> List[Tuple[int, int]]:
+    """Buduje zbiór par kandydatów (broad-phase `Box.intersects`) na bazie aktualnych pozycji."""
+    pairs: List[Tuple[int, int]] = []
+    n = len(bodies)
+    for i in range(n):
+        a = bodies[i]
+        a_bounce = a.collision_params.mode == "bounce"
+        box_a = a.moved_shape[-1]
+        for j in range(i + 1, n):
+            b = bodies[j]
+            if a.state.inv_mass <= 0.0 and b.state.inv_mass <= 0.0:
+                continue
+            if a.static and b.static:
+                continue
+            b_bounce = b.collision_params.mode == "bounce"
+            if not ((a_bounce and (b_bounce or b.static)) or (b_bounce and a.static)):
+                continue
+            box_b = b.moved_shape[-1]
+            offsets = (
+                boundary.pair_offsets(box_a, box_b)
+                if boundary is not None
+                else [(0.0, 0.0)]
+            )
+            if any(
+                box_a.intersects(
+                    Box(
+                        box_b.minx + ox,
+                        box_b.miny + oy,
+                        box_b.maxx + ox,
+                        box_b.maxy + oy,
+                    )
+                )
+                for ox, oy in offsets
+            ):
+                pairs.append((i, j))
+    return pairs
+
+
 def _collect_object_contacts(
     bodies: Sequence[SolverBody],
     pair_indices: Sequence[Tuple[int, int]],
@@ -144,9 +185,12 @@ def resolve_collisions(
     pair_acc: Dict[Tuple[int, int], Tuple[Contact, float]] = {}
     wall_acc: Dict[Tuple[int, Tuple[float, float]], Tuple[Contact, float]] = {}
 
-    for _ in range(iterations):
-        # 1. Kontakty obiekt–obiekt
-        obj_contacts = _collect_object_contacts(bodies, pair_indices, boundary)
+    active_pairs: Sequence[Tuple[int, int]] = pair_indices
+    for it in range(iterations):
+        # 1. Kontakty obiekt–obiekt (od 2. iteracji odświeżamy pary po korekcjach pozycji)
+        if it > 0 and len(bodies) > 1:
+            active_pairs = _collect_candidate_pairs(bodies, boundary)
+        obj_contacts = _collect_object_contacts(bodies, active_pairs, boundary)
         for i, j, contact in obj_contacts:
             a = bodies[i]
             b = bodies[j]

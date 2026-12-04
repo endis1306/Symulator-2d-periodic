@@ -297,3 +297,34 @@ def test_resolver_pure_corner_and_object_wall_no_squeeze() -> None:
     assert b1.state.vel[0] >= -1e-9
     assert b1.state.vel[1] >= -1e-9
     assert len(res.per_object["b1"]) == 2
+
+
+def test_resolver_three_circles_refreshes_candidates_after_correction() -> None:
+    params = CollisionParams(mode="bounce", restitution=0.5)
+    a = SolverBody(
+        obj_id="a",
+        state=BodyState(pos=(0.0, 0.0), vel=(0.0, 0.0), omega=0.0, inv_mass=1.0, inv_I=1.0),
+        moved_shape=("circle", (0.0, 0.0), 1.0, Box(-1.0, -1.0, 1.0, 1.0)),
+        collision_params=params,
+    )
+    b = SolverBody(
+        obj_id="b",
+        state=BodyState(pos=(1.5, 0.0), vel=(0.0, 0.0), omega=0.0, inv_mass=1.0, inv_I=1.0),
+        moved_shape=("circle", (1.5, 0.0), 1.0, Box(0.5, -1.0, 2.5, 1.0)),
+        collision_params=params,
+    )
+    # C jest początkowo poza zasięgiem B (luka 0.05), ale korekcja A-B przesunie B na C
+    c = SolverBody(
+        obj_id="c",
+        state=BodyState(pos=(3.55, 0.0), vel=(0.0, 0.0), omega=0.0, inv_mass=1.0, inv_I=1.0),
+        moved_shape=("circle", (3.55, 0.0), 1.0, Box(2.55, -1.0, 4.55, 1.0)),
+        collision_params=params,
+    )
+
+    res = resolve_collisions([a, b, c], [(0, 1)], boundary=None, iterations=4)
+    pairs = {(ev.a_id, ev.b_id) for ev in res.events}
+    assert ("a", "b") in pairs
+    assert ("b", "c") in pairs
+    assert b.state.pos[0] - a.state.pos[0] >= 2.0 - 0.05
+    assert c.state.pos[0] - b.state.pos[0] >= 2.0 - 0.05
+    assert c.state.pos[0] > 3.55
