@@ -11,7 +11,9 @@ Stan kodu: gałąź `develop`, commit `bfa7276` (po scaleniu PR #1), repo `endis
 1. **Tryb `bounce` nigdy nie niszczy ani nie usuwa obiektu w kolizjach.** Obiekty w tym trybie tylko odbijają się od siebie (i od obiektów statycznych). Gdy zdefiniowano `boundary` (np. `WallBoundary`), nie podlegają też niszczeniu za wyjście poza `world_box`. *Wyjątek:* przy braku sekcji `boundary` obiekty `bounce` znajdujące się przy inicjalizacji poza `world_box` są niszczone.
 2. **Granice świata:** na razie „ściana" o sprężystości 0 (składowa normalna prędkości jest wygaszana). Docelowo świat będzie **toroidalny** (brak odbić od granic, obiekty „przechodzą" na drugą stronę), więc granicę projektujemy jako wymienną strategię (sekcja 3.7).
 3. **Początkowe nakładanie się obiektów `bounce`:** tylko ostrzeżenie (bez impulsu, bez niszczenia).
-4. **Para mieszana (założenie robocze, do potwierdzenia):** obiekt `destroy` zostaje zniszczony przez kontakt z dowolnym obiektem (jak dziś), a partner `bounce` nie jest ani niszczony, ani nie dostaje impulsu od takiej pary.
+4. **Para mieszana:** obiekt `destroy` zostaje zniszczony przez kontakt z dowolnym obiektem (jak dziś), a partner `bounce` nie jest ani niszczony, ani nie dostaje impulsu od takiej pary.
+5. **Logowanie zdarzeń kolizji (opcjonalne):** zdarzenia kolizji (`id`, punkt, impuls) mogą być dopisywane jako opcjonalne pole **wewnątrz istniejącego rekordu klatki** w `World.serialize()` (np. `"collision_events"`), nigdy jako osobna linia JSONL. `replay.py` czyta z klatki wyłącznie `"state_index"`, `"time"` i `"objects"` (a linię bez `"objects"` traktuje jako pustą klatkę), dzięki czemu pole wewnątrz klatki nie zaburza odczytów replayera.
+6. **Informacja o kolizji w bieżącej klatce na obiekcie (dla `pettingzoo` i funkcji nagrody):** każdy `SimObject` udostępnia przez funkcję/metodę podstawowe dane o kolizjach, które zaszły **wyłącznie w aktualnej klatce** (czy wystąpiła kolizja, z kim/ze ścianą, punkt, normalna, impuls). Dane te są zerowane na początku każdego kroku (`next_state()`) i nie przechodzą do kolejnych klatek.
 
 ---
 
@@ -91,6 +93,14 @@ class BodyState:
     pos: Vec; vel: Vec; omega: float
     inv_mass: float    # 0.0 dla static
     inv_I: float       # 0.0 dla static
+
+@dataclass(frozen=True)
+class CollisionInfo:
+    other_id: Optional[str]   # id partnera lub None dla granicy (Boundary)
+    kind: Literal["object", "boundary"]
+    point: Optional[Vec]      # punkt kontaktu (dla bounce; opcjonalnie dla destroy)
+    normal: Optional[Vec]     # jednostkowa normalna od tego obiektu na zewnątrz / do partnera
+    impulse: float            # wartość impulsu normalnego (0.0 dla destroy / bez impulsu)
 ```
 
 ---
@@ -162,7 +172,7 @@ Determinizm: kolejność par wynika z indeksów w `moved` (jak dziś), bez losow
 
 | A \ B | `destroy` | `bounce` | static |
 |---|---|---|---|
-| `destroy` | oba zniszczone (jak dziś) | A zniszczony; B bez zmian i bez impulsu (założenie z p. 0.4) | A zniszczony |
+| `destroy` | oba zniszczone (jak dziś) | A zniszczony; B bez zmian i bez impulsu (p. 0.4) | A zniszczony |
 | `bounce` | j.w. | impuls + korekcja, `e = mix(eA, eB)`; **nikt nie jest niszczony** | impuls + korekcja |
 
 Mieszanie sprężystości: `e = min(eA, eB)` (domyślnie), alternatywy: iloczyn lub średnia. Konfigurowalne globalnie, nie per obiekt. Obiekt `bounce` nigdy nie trafia na listę `pending_removal_ids`.
@@ -247,7 +257,14 @@ Zasady:
   - obiekty `bounce` przy zdefiniowanym `boundary` nie są niszczone za wyjście poza `world_box`; **przy braku sekcji `boundary` obiekty `bounce` znajdujące się przy inicjalizacji poza `world_box` również giną** (jak `destroy`). Dla obiektów `destroy` zostaje stara logika;
 - `Boundary` jest zintegrowane z pętlą iteracji solvera (aby uniknąć problemu „wciskania w ścianę” przy kontakcie wielokrotnym), a `World` zna tylko interfejs `Boundary`;
 - zapis korekcji z solvera: dla obiektów nie-statycznych (`inv_mass > 0`) przypisywać nowe `VecM` zarówno dla `positionXY`, jak i dla `velocityXY` oraz aktualizować `omega` (obiektów `static` nie modyfikować);
-- po rozwiązaniu kolizji `rebuild_alive_objects()` i `compute_perception()` jak dziś (sensory widzą już poprawione pozycje).
+- po rozwiązaniu kolizji `rebuild_alive_objects()` i `compute_perception()` jak dziś (sensory widzą już poprawione pozycje);
+- **informacja o kolizji w aktualnej klatce (`SimObject`):**
+  - na samym początku `World.next_state()` (przed detekcją kolizji) wywołać `obj.clear_frame_collisions()` dla wszystkich obiektów — dane z poprzedniej klatki **nigdy** nie są zapamiętywane na kolejne klatki;
+  - podczas rozwiązywania kolizji (`bounce`, `destroy` oraz kontaktów z `Boundary`) zapisywać w `SimObject` zdarzenia z bieżącej klatki (`record_collision(CollisionInfo(...))`); dla pary mieszanej `destroy`–`bounce` zdarzenie dostaje tylko obiekt `destroy` (partner `bounce` nie miał fizycznego kontaktu/impulsu);
+  - `SimObject` udostępnia proste funkcje odczytu dla interfejsu `pettingzoo` i funkcji nagrody: `has_collided() -> bool` oraz `get_collisions() -> list[CollisionInfo]` (zwracające dane wyłącznie z aktualnej klatki);
+- **opcjonalne logowanie zdarzeń kolizji (`.log.jsonl`):**
+  - zdarzenia z bieżącej klatki (`id` obiektów / `"boundary"`, punkt kontaktu, impuls) mogą być zapisywane jako opcjonalne pole **wewnątrz słownika klatki** zwracanego przez `World.serialize()` (np. `"collision_events": [...]`, pomijane gdy puste lub wyłączone, aby nie zmieniać logu referencyjnego);
+  - **zakaz** dopisywania osobnych linii JSONL poza rekordem klatki: `SimReplayerPy._preprocess_frames()` w `replay.py` traktuje każdą linię po `world_init` jako kolejną klatkę (a linię bez klucza `"objects"` jako pustą klatkę), natomiast nieznane klucze wewnątrz rekordu klatki są bezpiecznie ignorowane.
 
 ---
 
@@ -276,7 +293,9 @@ Integracyjne:
 - `check_and_destroy_initial_collisions` dla pary `bounce` na starcie: wywołuje `RuntimeWarning`, nie zmienia prędkości, nic nie niszczy (`pytest.warns`);
 - obiekt `bounce` wypchnięty poza `world_box` nie jest niszczony ani usuwany (`destroyed`/`removed` = False przez cały przebieg);
 - ściana `e = 0`: koło lecące w ścianę traci składową normalną, styczna bez zmian, pozycja po korekcji w obrębie świata;
-- para `destroy`–`bounce`: `destroy` zniszczony, `bounce` bez zmiany prędkości i bez flagi `destroyed`;
+- para `destroy`–`bounce`: `destroy` zniszczony, `bounce` bez zmiany prędkości i bez flagi `destroyed`; `has_collided()` = `True` tylko dla `destroy` (`bounce` bez kolizji);
+- informacja o kolizji w klatce (`SimObject.has_collided()`, `get_collisions()`): w klatce ze zderzeniem (obiekt–obiekt oraz obiekt–ściana) zwraca dane kolizji (`other_id`, `kind`, `point`, `impulse`), a w kolejnej klatce bez kolizji jest pusta (`has_collided() == False`, `get_collisions() == []`);
+- logowanie zdarzeń kolizji w `World.serialize()`: pole `"collision_events"` pojawia się w rekordzie klatki tylko przy włączonym logowaniu / wystąpieniu kolizji, nie psuje `replay.py` (klatka zachowuje `"state_index"`, `"time"`, `"objects"`), a domyślny log referencyjny pozostaje identyczny;
 - (przyszłość, torus) obiekt przy krawędzi zderza się z obiektem po drugiej stronie szwu z tym samym impulsem co w świecie płaskim.
 
 ---
@@ -286,9 +305,9 @@ Integracyjne:
 1. **Tunelowanie:** brak CCD. Mitygacja: ograniczenie `v_max·dt < min(r)` w walidacji scenariusza lub podział kroku (sub-stepping) w późniejszym etapie.
 2. **Drgania w spoczynku:** próg `v_rest`, `slop`, `percent`. Dostroić na testach z „piłką leżącą na ścianie".
 3. **Niewypukłe wielokąty:** koszt rozkładu i liczba par; cache w `Polygon`.
-4. **Para mieszana** `destroy`–`bounce` (3.6): założenie robocze z p. 0.4, do potwierdzenia. Sprężystość ściany i ostrzeganie przy nakładaniu zostały rozstrzygnięte (p. 0).
+4. **Rozstrzygnięte decyzje:** para mieszana `destroy`–`bounce` (p. 0.4), sprężystość ściany, ostrzeganie przy początkowym nakładaniu `bounce`, opcjonalne logowanie zdarzeń wewnątrz rekordu klatki (p. 0.5) oraz API kolizji z bieżącej klatki na `SimObject` (p. 0.6) zostały zatwierdzone.
 5. **Tarcie:** poza pierwszym etapem; wymaga impulsu stycznego i ograniczenia Coulomba `|jt| <= mu*j`.
-6. **Logowanie zdarzeń kolizji:** opcjonalny event w logu (id, punkt, impuls). Replayer nie wymaga zmian, bo pozycje i prędkości są już logowane.
+6. **Logowanie zdarzeń kolizji:** opcjonalny event wewnątrz rekordu klatki (`id`, punkt, impuls) w `World.serialize()` — bez osobnych linii JSONL, żeby `replay.py` nie widział pustych klatek. Replayer nie wymaga zmian.
 7. **Torus:** brak odbić od granic, ale kontakty przez szew wymagają obrazów (3.7), a `seek_control`, sensory i replayer muszą znać topologię. Zaplanować jako osobny projekt.
 8. **Interakcja z logiką sterującą** (`seek_control`): po odbiciu prędkość się zmienia gwałtownie, więc regulatory mogą wymagać strojenia. Poza zakresem tego projektu.
 
@@ -301,7 +320,7 @@ Integracyjne:
 | 1 | `material.py`, `contact.py` (koło–koło, koło–wypukły, SAT) + testy jednostkowe | nie |
 | 2 | `impulse.py`, `correction.py` + testy | nie |
 | 3 | `CollisionConfig`, builder, `exclude_none`, `to_spec_dict` warunkowo, poluzowanie `drag_lin_*` | nie (domyślnie `destroy`) |
-| 4 | `resolver.py` + integracja w `World` (tylko pary obiekt–obiekt) | tylko dla `bounce` |
+| 4 | `resolver.py` + integracja w `World`, bieżące dane kolizji na `SimObject` (`has_collided`/`get_collisions`) + opcjonalne `"collision_events"` w `World.serialize()` | tylko dla `bounce` (API kolizji też dla `destroy`, bez zmiany logu domyślnego) |
 | 5 | `boundary.py` (`Boundary`, `WallBoundary` z `e = 0`), `boundary` w configu świata | tylko dla `bounce` |
 | 6 | `convex.py`: rozkład niewypukłych | tylko dla `bounce` |
 | 7 | tarcie, logowanie zdarzeń, sub-stepping (opcjonalnie) | tylko dla `bounce` |
@@ -320,7 +339,7 @@ Kryterium akceptacji każdego PR-a: 19 istniejących testów zielone + nowe test
 > Dodaj `CollisionConfig` i pole `collision` według sekcji 4. Zadbaj o `exclude_none` w `dsl_to_validated_json.py` i w `test_simdsl_matches_json`, `to_spec_dict()` bez nowego klucza dla trybu `destroy`, poluzowanie `drag_lin_*` do `ge=0`. Wszystkie 19 testów ma przechodzić bez zmiany `seek_complex_scene.json` i logu referencyjnego.
 
 **Sesja C (PR 4–5, integracja):**
-> Podłącz `resolver` do `World.next_state()` i `check_and_destroy_initial_collisions()` według sekcji 5. Gdy żaden obiekt nie jest w trybie `bounce`, kod ma wykonać dokładnie starą ścieżkę. Pamiętaj o zasadzie z 1.1 pkt 3 i 3.4 (korekcja `positionXY` i `velocityXY` przez nowe `VecM` oraz aktualizacja `omega` wyłącznie dla `inv_mass > 0`, odświeżenie kształtów). Obiekty `bounce` przy zdefiniowanym `boundary` nie są niszczone ani usuwane (przy braku `boundary` giną na starcie za `world_box`); początkowe nakładanie `bounce`–`bounce` tylko ostrzega (`RuntimeWarning`), a `destroy`–`bounce` stosuje tabelę z 3.6. Granicę zrób jako strategię `Boundary` (`WallBoundary`, `e=0`) wpięte w iteracje solvera (brak „wciskania w ścianę”), tak by później dało się dodać `TorusBoundary` bez zmian w `World`. Dodaj scenariusze `bounce_two_balls` i `ball_in_box`.
+> Podłącz `resolver` do `World.next_state()` i `check_and_destroy_initial_collisions()` według sekcji 5. Gdy żaden obiekt nie jest w trybie `bounce`, kod ma wykonać dokładnie starą ścieżkę. Pamiętaj o zasadzie z 1.1 pkt 3 i 3.4 (korekcja `positionXY` i `velocityXY` przez nowe `VecM` oraz aktualizacja `omega` wyłącznie dla `inv_mass > 0`, odświeżenie kształtów). Obiekty `bounce` przy zdefiniowanym `boundary` nie są niszczone ani usuwane (przy braku `boundary` giną na starcie za `world_box`); początkowe nakładanie `bounce`–`bounce` tylko ostrzega (`RuntimeWarning`), a `destroy`–`bounce` stosuje tabelę z 3.6. Granicę zrób jako strategię `Boundary` (`WallBoundary`, `e=0`) wpięte w iteracje solvera (brak „wciskania w ścianę”), tak by później dało się dodać `TorusBoundary` bez zmian w `World`. Dodaj na `SimObject` metody odczytu kolizji wyłącznie z bieżącej klatki (`has_collided()`, `get_collisions()`, zerowane na początku `next_state()` dla `pettingzoo` i funkcji nagrody) oraz opcjonalne `"collision_events"` wewnątrz rekordu klatki w `World.serialize()` (bez osobnych linii JSONL, żeby nie zaburzyć `replay.py`). Dodaj scenariusze `bounce_two_balls` i `ball_in_box`.
 
 **Sesja D (PR 6, niewypukłe):**
 > Zaimplementuj rozkład wielokąta na części wypukłe (ear clipping + Hertel–Mehlhorn) w `convex.py`, z cache w `Polygon` i metodą `convex_parts_moved()`. Nie zmieniaj formatu krotki `moved()`. Przetestuj na krzyżu z `seeker_A`.
@@ -334,5 +353,5 @@ Kryterium akceptacji każdego PR-a: 19 istniejących testów zielone + nowe test
 - Scenariusz referencyjny: `scenarios/seek_complex_scene/` (`.simdsl`, `.json`, `.log.jsonl`); `delta_t = 0.01`, 3500 iteracji, świat 100×80, obiekty: `moving_target` (koło r=3, m=6), `seeker_A` (wielokąt niewypukły, m=3), `seeker_B` (wielokąt niewypukły, m=1); brak obiektów statycznych; zniszczenie w kroku 3002.
 - Format `moved()`: koło `("circle", pos, r, Box)`, wielokąt `("polygon", points, edges, Box)`.
 - Kluczowe punkty zaczepienia: `sim/core/world.py` l. 158 i 215, `sim/core/sim_object.py` l. 308 i 314, `sim/utils/collision_helpers.py` l. 159, `DSL/configs.py` (`SimObjectConfig`, `BodyParamsConfig`).
-- Decyzje: `bounce` nie niszczy/nie usuwa; ściany `e = 0` (docelowo torus); nakładanie `bounce` na starcie = ostrzeżenie.
+- Decyzje: `bounce` nie niszczy/nie usuwa; ściany `e = 0` (docelowo torus); nakładanie `bounce` na starcie = ostrzeżenie; para mieszana `destroy`–`bounce` = `destroy` ginie, `bounce` bez zmian i bez impulsu; opcjonalne eventy kolizji tylko wewnątrz rekordu klatki `World.serialize()` (bez osobnych linii JSONL); bieżące kolizje na `SimObject` zerowane co klatkę (`has_collided()`, `get_collisions()`).
 - Zasady nienaruszalne: domyślny tryb = `destroy`; log i testy regresyjne bez zmian; moduły kolizji czyste; korekcja pozycji przez przypisanie nowego `VecM`.
