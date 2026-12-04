@@ -77,6 +77,7 @@ class World:
         states_by_id = {o["id"]: o for o in data["objects"]}
 
         for obj in self.simobjs:
+            obj.clear_frame_collisions()
             state = states_by_id.get(obj.id)
             if state is None:
                 continue
@@ -89,6 +90,53 @@ class World:
             obj.static = state["static"]
             obj.destroyed = state["destroyed"]
             obj.removed = state["removed"]
+
+        id_to_obj = {obj.id: obj for obj in self.simobjs}
+        for ev in self._frame_collision_events:
+            a_id = ev.get("a_id")
+            b_id = ev.get("b_id")
+            kind = ev.get("kind", "object")
+            pt_raw = ev.get("point")
+            n_raw = ev.get("normal")
+            imp = float(ev.get("impulse", 0.0))
+            pt = (float(pt_raw[0]), float(pt_raw[1])) if pt_raw is not None else None
+            n = (float(n_raw[0]), float(n_raw[1])) if n_raw is not None else None
+
+            a_obj = id_to_obj.get(a_id) if isinstance(a_id, str) else None
+            if kind == "boundary":
+                if a_obj is not None:
+                    a_obj.record_collision(
+                        CollisionInfo(
+                            other_id=None,
+                            kind="boundary",
+                            point=pt,
+                            normal=n,
+                            impulse=imp,
+                        )
+                    )
+            else:
+                if a_obj is not None:
+                    a_obj.record_collision(
+                        CollisionInfo(
+                            other_id=b_id if isinstance(b_id, str) else None,
+                            kind="object",
+                            point=pt,
+                            normal=n,
+                            impulse=imp,
+                        )
+                    )
+                b_obj = id_to_obj.get(b_id) if isinstance(b_id, str) else None
+                if b_obj is not None and pt is not None:
+                    neg_n = (-n[0], -n[1]) if n is not None else None
+                    b_obj.record_collision(
+                        CollisionInfo(
+                            other_id=a_id if isinstance(a_id, str) else None,
+                            kind="object",
+                            point=pt,
+                            normal=neg_n,
+                            impulse=imp,
+                        )
+                    )
 
         self.normalize_destroyed_removed_flags()
         self.check_and_destroy_initial_collisions()

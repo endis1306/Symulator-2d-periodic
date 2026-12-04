@@ -350,11 +350,19 @@ def test_restore_from_state_resets_or_restores_collision_events() -> None:
     # Odtworzenie czystej klatki nie może zostawić starych zdarzeń z poprzedniego kroku
     world.restore_from_state(clean_state)
     assert "collision_events" not in world.serialize()
+    assert o1.has_collided() is False
+    assert o2.has_collided() is False
+    assert o1.get_collisions() == []
+    assert o2.get_collisions() == []
 
-    # Odtworzenie klatki ze zdarzeniami zachowuje je w serialize()
+    # Odtworzenie klatki ze zdarzeniami zachowuje je w serialize() i na obiektach
     world.restore_from_state(collided_state)
     restored = world.serialize()
     assert restored.get("collision_events") == collided_state["collision_events"]
+    assert o1.has_collided() is True
+    assert o2.has_collided() is True
+    assert o1.get_collisions()[0].other_id == "b"
+    assert o2.get_collisions()[0].other_id == "a"
 
 
 def test_destroy_object_hit_after_solver_correction_is_destroyed() -> None:
