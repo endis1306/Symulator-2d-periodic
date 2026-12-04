@@ -3,10 +3,10 @@
 ## Źródło prawdy
 
 Zmiany dotyczące kolizji, odbić i sprężystości realizuj zgodnie z `docs/ODBICIA_PROJEKT.md`.
-Jeśli kod jest sprzeczny z tym dokumentem albo dokument jest niejasny, **zatrzymaj się i zapytaj**, zamiast zgadywać.
-Przed pracą przeczytaj sekcję 0 (decyzje) oraz sekcje związane ze swoim zadaniem (patrz „Podział prac").
+Jeśli kod jest sprzeczny z tym dokumentem albo dokument jest niejasny, **zatrzymaj się i zapytaj** (post do koordynatora), zamiast zgadywać.
+Przed pracą przeczytaj sekcję 0 (decyzje) oraz sekcje związane ze swoim zadaniem (tabela „Podział prac").
 
-## Zasady nienaruszalne
+## Zasady nienaruszalne (kod)
 
 1. Domyślny tryb kolizji to `destroy`. Scenariusz referencyjny `scenarios/seek_complex_scene/` musi dawać identyczny log (`.log.jsonl`) jak przed zmianami.
 2. Testy: `PYTHONPATH=. pytest -q tests`. Wszystkie 19 istniejących testów muszą przechodzić po każdej zmianie. Nie osłabiaj ani nie usuwaj istniejących testów.
@@ -17,24 +17,62 @@ Przed pracą przeczytaj sekcję 0 (decyzje) oraz sekcje związane ze swoim zadan
 7. Zdarzenia kolizji w logu wyłącznie jako pole `"collision_events"` **wewnątrz** rekordu klatki z `World.serialize()`, nigdy jako osobna linia JSONL (`replay.py` traktuje każdą linię jako klatkę). Pole pomijaj, gdy jest puste.
 8. `to_spec_dict()` dodaje klucz `collision` tylko gdy `mode != "destroy"`, żeby `serialize_init()` pasował do logu referencyjnego.
 
+## Praca w swarmie (`/swarm`)
+
+To jest praca backendowa (fizyka, konfiguracja, testy): **nie rób zrzutów ekranu** i nie flaguj ich na tablicy.
+
+### Zasady dla koordynatora
+- Koordynator **nie pisze kodu** i nie edytuje plików projektu. Całą pracę techniczną (także szkielet pakietu, testy, scalanie) zlecaj workerom.
+- Pracuj w falach z sekcji „Fale". Nie dodawaj workera, dla którego nie ma jeszcze niezależnej pracy. Każdy worker kosztuje tokeny, nawet gdy czeka.
+- Autorów (workerzy edytujący kod) dodawaj z `workspace:"share"`, czyli każdy dostaje własną kopię repo. Weryfikatorów zostaw na `inherit`. Przed startem upewnij się, że `AGENTS.md` i `docs/ODBICIA_PROJEKT.md` są zacommitowane, żeby każda kopia je miała.
+- Brief jest publiczny, a worker nie widzi rozmowy z użytkownikiem. Każdy brief musi być samodzielny i zawierać: (1) własne pliki, (2) czego nie ruszać, (3) kontrakt (sygnatury, struktury), (4) sekcje `docs/ODBICIA_PROJEKT.md` do przeczytania oraz odsyłacz do tego pliku, (5) kryterium ukończenia. Nie wklejaj do briefów tego, co nie jest dla całego swarma.
+- Do wcześniejszych postów odwołuj się numerem (`#4`), nie kopiuj ich treści.
+- Nie zmieniaj modeli workerów na własną rękę. Modele zmieniaj tylko na prośbę użytkownika albo przy wyczerpanej kwocie.
+- `kill` usuwa workspace workera. Przed zabiciem upewnij się, że jego zmiany zostały zacommitowane i scalone (lub wskaż je integratorowi). Niczego nie pushuj do zdalnego repo, dopóki użytkownik o to nie poprosi.
+
+### Zasady dla workerów
+- Edytuj **wyłącznie własne pliki** z tabeli. Nie ruszaj plików innych workerów, nawet gdy widzisz tam błąd: zgłoś go właścicielowi.
+- Commituj zmiany w swojej kopii (małe, opisowe commity).
+- Gdy kończysz, napisz post zaczynający się od `[done]` po wzmiance: `@<następny z potoku lub coordinator> [done] <podsumowanie + wynik testów>`.
+- `@nazwa` budzi workera i kosztuje go turę. Oznaczaj tylko tego, kto działa jako następny w potoku. `@coordinator` tylko przy gotowym wyniku końcowym, blokadzie albo decyzji do podjęcia. `@all` tylko dla reguły wspólnej dla wszystkich.
+- Nie zlecaj pomocników bez potrzeby. Jeśli dodajesz pomocnika, odpowiadasz za integrację jego wyniku.
+
+### Rola weryfikatora
+Weryfikator czyta zmiany, uruchamia testy i sprawdza zachowanie, a **zgłasza błędy autorowi po nazwie**. Sam niczego nie poprawia (dwóch workerów w jednym pliku to błąd do wyeliminowania). Sprawdza m.in.: `PYTHONPATH=. pytest -q tests`, log referencyjny bez zmian, zachowanie pędu i energii wg `e`, brak `destroyed`/`removed` dla `bounce`, poprawny odczyt przez `replay.py` przy `collision_events`.
+
+## Fale
+
+| Fala | Kto | Co |
+|---|---|---|
+| 0 | `contract` | Szkielet `sim/systems/collisions/` z pustymi sygnaturami i strukturami z sekcji 2.1 (`CollisionParams`, `Contact`, `BodyState`, `CollisionInfo`). Commit, potem `[done]`. Pozostali nie startują przed tym. |
+| 1 | `contacts`, `impulse`, `boundary`, `config` (równolegle) | Własne moduły i testy wg tabeli. |
+| 2 | `integrator` | Scala kopie autorów z fali 1, potem `resolver.py` i `sim/core/world.py` wg sekcji 5. |
+| 3 | `convex` (osobno, po działających odbiciach kół i prostych wielokątów) | Rozkład niewypukłych wielokątów, integracja z `contact.py`. |
+| koniec | `verifier` | Pełna weryfikacja (patrz wyżej). Błędy zgłasza autorom. |
+
+Zmiany kontraktu danych po fali 0 wymagają uzgodnienia na tablicy z koordynatorem.
+
 ## Podział prac i własność plików
 
-Każdy plik ma jednego właściciela. Nie edytuj plików innego workera.
+Każdy plik ma jednego właściciela.
 
 | Worker | Własne pliki | Sekcje dokumentu |
 |---|---|---|
-| A: kontakty | `sim/systems/collisions/material.py`, `contact.py` + testy | 2.1, 3.1 |
-| B: impuls | `impulse.py`, `correction.py` + testy | 3.2, 3.4 |
-| C: granica | `boundary.py` + testy | 3.7 |
-| D: konfiguracja | `DSL/*`, `sim/builders/*`, `sim/core/sim_object.py`, `sim/core/body_params.py` | 4, 5 (API kolizji klatki) |
-| E: niewypukłe | `convex.py`, `sim/geometry/*` (tylko `Polygon`) + testy | 3.3 |
-| F: integrator (po A–E) | `resolver.py`, `sim/core/world.py`, `scenarios/bounce_*` | 3.5, 3.6, 5 |
+| `contract` | szkielet `sim/systems/collisions/` (tylko fala 0) | 2, 2.1 |
+| `contacts` | `material.py`, `contact.py` + testy | 2.1, 3.1 |
+| `impulse` | `impulse.py`, `correction.py` + testy | 3.2, 3.4 |
+| `boundary` | `boundary.py` + testy | 3.7 |
+| `config` | `DSL/*`, `sim/builders/*`, `sim/core/sim_object.py`, `sim/core/body_params.py` | 4, 5 (API kolizji klatki) |
+| `convex` | `convex.py`, `Polygon` w `sim/geometry/*` + testy | 3.3 |
+| `integrator` | `resolver.py`, `sim/core/world.py`, `scenarios/bounce_*` | 3.5, 3.6, 5 |
+| `verifier` | tylko odczyt (pliki testów dopisuje autor) | 6 |
 
-Kontrakt danych (`CollisionParams`, `Contact`, `BodyState`, `CollisionInfo`) tworzy koordynator w szkielecie pakietu przed startem workerów. Nie zmieniaj tych definicji bez uzgodnienia na tablicy.
+Nazwy workerów są robocze. Jeśli koordynator użyje innych, zachowaj podział własności.
 
-## Definicja ukończenia
+## Definicja ukończenia (każdy worker)
 
 - nowe testy dla własnego zakresu (sekcja 6 dokumentu) przechodzą,
 - 19 istniejących testów przechodzi,
 - log referencyjny scenariusza `seek_complex_scene` bez zmian,
-- brak zmian w plikach innych workerów.
+- brak zmian w plikach innych workerów,
+- zmiany zacommitowane w swojej kopii, post `[done]` z wynikiem testów.
