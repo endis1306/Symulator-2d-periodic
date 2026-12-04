@@ -149,3 +149,15 @@ def test_unknown_shape_returns_none():
     a = _circle_moved(0.0, 0.0, 1.0)
     other = ("radial_sector", [0.0, 0.0], 2.0, [], Box(-2.0, -2.0, 2.0, 2.0))
     assert compute_contact(a, other) is None
+
+
+def test_polygon_polygon_sat_containment_depth_and_normal():
+    # Duży kwadrat A [-5, 5] x [-5, 5], mały kwadrat B [-4, -2] x [-1, 1] całkowicie wewnątrz A
+    # Na osi X: d_pos = 5 - (-4) = 9, d_neg = -2 - (-5) = 3 -> krótsze wyjście w -X (depth=3, normal=(-1, 0))
+    # Na osi Y: d_pos = 5 - (-1) = 6, d_neg = 1 - (-5) = 6
+    big_a = _square(0.0, 0.0, 5.0)
+    small_b = _square(-3.0, 0.0, 1.0)
+    c = compute_contact(big_a, small_b)
+    assert c is not None
+    assert c.depth == pytest.approx(3.0)
+    assert c.normal == pytest.approx((-1.0, 0.0))

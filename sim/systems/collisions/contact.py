@@ -172,21 +172,22 @@ def _contact_polygon_polygon(
     for axis in axes:
         min_a, max_a = project_polygon(axis, points_a)
         min_b, max_b = project_polygon(axis, points_b)
-        overlap = min(max_a, max_b) - max(min_a, min_b)
-        if overlap <= 0.0:
+        d_pos = max_a - min_b
+        d_neg = max_b - min_a
+        if d_pos <= 0.0 or d_neg <= 0.0:
             return None
+        if d_pos <= d_neg:
+            overlap = d_pos
+            sep_axis = axis
+        else:
+            overlap = d_neg
+            sep_axis = (-axis[0], -axis[1])
         if overlap < min_overlap:
             min_overlap = overlap
-            best_axis = axis
+            best_axis = sep_axis
 
     if best_axis is None:
         return None
-
-    center_a = _polygon_centroid(points_a)
-    center_b = _polygon_centroid(points_b)
-    ab = (center_b[0] - center_a[0], center_b[1] - center_a[1])
-    if vec_dot(best_axis, ab) < 0.0:
-        best_axis = (-best_axis[0], -best_axis[1])
 
     point = _pick_poly_contact_point(points_a, points_b, best_axis)
     return Contact(normal=best_axis, depth=min_overlap, point=point)
