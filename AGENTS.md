@@ -28,6 +28,7 @@ To jest praca backendowa (fizyka, konfiguracja, testy): **nie rób zrzutów ekra
 - Brief jest publiczny, a worker nie widzi rozmowy z użytkownikiem. Każdy brief musi być samodzielny i zawierać: (1) własne pliki, (2) czego nie ruszać, (3) kontrakt (sygnatury, struktury), (4) sekcje `docs/ODBICIA_PROJEKT.md` do przeczytania oraz odsyłacz do tego pliku, (5) kryterium ukończenia. Nie wklejaj do briefów tego, co nie jest dla całego swarma.
 - Do wcześniejszych postów odwołuj się numerem (`#4`), nie kopiuj ich treści.
 - Nie zmieniaj modeli workerów na własną rękę. Modele zmieniaj tylko na prośbę użytkownika albo przy wyczerpanej kwocie.
+- **Postęp i wznowienie:** po zakończeniu każdej fali zleć jednemu workerowi (np. `integrator` lub `verifier`) zaktualizowanie `docs/PROGRESS.md` i commit. Dzięki temu pracę da się wznowić w nowej sesji lub na innym koncie po wyczerpaniu kwoty (patrz „Wznawianie pracy").
 - `kill` usuwa workspace workera. Przed zabiciem upewnij się, że jego zmiany zostały zacommitowane i scalone (lub wskaż je integratorowi). Niczego nie pushuj do zdalnego repo, dopóki użytkownik o to nie poprosi.
 
 ### Zasady dla workerów
@@ -39,6 +40,27 @@ To jest praca backendowa (fizyka, konfiguracja, testy): **nie rób zrzutów ekra
 
 ### Rola weryfikatora
 Weryfikator czyta zmiany, uruchamia testy i sprawdza zachowanie, a **zgłasza błędy autorowi po nazwie**. Sam niczego nie poprawia (dwóch workerów w jednym pliku to błąd do wyeliminowania). Sprawdza m.in.: `PYTHONPATH=. pytest -q tests`, log referencyjny bez zmian, zachowanie pędu i energii wg `e`, brak `destroyed`/`removed` dla `bounce`, poprawny odczyt przez `replay.py` przy `collision_events`.
+
+## Wznawianie pracy (nowa sesja, inne konto, wyczerpana kwota)
+
+Koordynator w nowej sesji nie pamięta poprzedniej. Stan pracy odtwarzaj wyłącznie z repo:
+
+1. Przeczytaj `docs/PROGRESS.md`, potem sprawdź `git log --all --oneline`, `git branch -a`, `git status` oraz wynik `PYTHONPATH=. pytest -q tests`.
+2. Ustal, które fale z tabeli „Fale" są ukończone (commity w repo, nie deklaracje). Niezacommitowane lub niescalone zmiany z kopii workerów mogły zniknąć po `kill`: nie zakładaj, że istnieją.
+3. Dodaj workerów tylko do brakujących części. Nie powtarzaj zrobionego. Niedokończoną pracę zleć nowemu workerowi z briefem zawierającym stan (numery commitów, brakujące pliki, wyniki testów).
+4. Przy wyczerpanej kwocie bez zmiany konta: członkom, którym padła tura, zmień model (`swarm{action:"model"}`) zamiast ich zabijać, a użytkownikowi powiedz, co przełączono i dlaczego.
+
+### Format `docs/PROGRESS.md`
+
+```
+# Postęp: odbicia (aktualizowany po każdej fali)
+- Gałąź / ostatni commit: <nazwa> / <hash>
+- Fale ukończone: <0, 1, ...>
+- W toku: <worker: zadanie, stan, gdzie leży praca (gałąź/commit)>
+- Do zrobienia: <lista z numerami PR z docs/ODBICIA_PROJEKT.md>
+- Testy: <liczba przechodzących>, log referencyjny bez zmian: tak/nie
+- Znane problemy i decyzje do podjęcia: <lista>
+```
 
 ## Fale
 
@@ -75,4 +97,4 @@ Nazwy workerów są robocze. Jeśli koordynator użyje innych, zachowaj podział
 - 19 istniejących testów przechodzi,
 - log referencyjny scenariusza `seek_complex_scene` bez zmian,
 - brak zmian w plikach innych workerów,
-- zmiany zacommitowane w swojej kopii, post `[done]` z wynikiem testów.
+- zmiany zacommitowane w swojej kopii, post `[done]` z wynikiem testów (podaj hash commita, żeby dało się wznowić pracę).

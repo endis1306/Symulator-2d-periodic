@@ -1,9 +1,13 @@
 from dataclasses import dataclass, field
-from typing import List, Tuple, Any, Dict
+from typing import List, Tuple, Any, Dict, Optional
+import warnings
 
 from sim.utils.collision_helpers import shapes_collide
 from sim.core.sim_object import SimObject
 from sim.geometry.box import Box
+from sim.systems.collisions.boundary import Boundary
+from sim.systems.collisions.resolver import SolverBody, resolve_collisions
+from sim.systems.collisions.types import BodyState, CollisionInfo
 from sim.vectors.vec2dM import to_vec2M
 
 
