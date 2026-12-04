@@ -2,7 +2,7 @@
 
 Dokument roboczy do wgrania do repozytorium (np. `docs/ODBICIA_PROJEKT.md`). Opisuje, gdzie w obecnym kodzie wpiąć odbicia i współczynnik sprężystości, jak podzielić to na moduły, jakie są ryzyka oraz zawiera plan wdrożenia, prompty i dane kontekstowe do kolejnych sesji projektowych.
 
-Stan kodu: gałąź `develop`, commit `bfa7276` (po scaleniu PR #1), repo `endis1306/Symulator-2d-periodic`. Testy: 19 przechodzi (`PYTHONPATH=. pytest -q tests`). Wszystkie twierdzenia poniżej zweryfikowano na kodzie (klon repo + eksperymenty); punkty oznaczone **[ZWERYFIKOWANE]** sprawdzono skryptem.
+Stan kodu: gałąź `symulator-odbicia`, commit `181e6ce`, repo `endis1306/Symulator-2d-periodic`. Testy: 19 przechodzi (`PYTHONPATH=. pytest -q tests`). Wszystkie twierdzenia poniżej zweryfikowano na kodzie (klon repo + eksperymenty); punkty oznaczone **[ZWERYFIKOWANE]** sprawdzono skryptem.
 
 ---
 
@@ -348,7 +348,7 @@ Kryterium akceptacji każdego PR-a: 19 istniejących testów zielone + nowe test
 
 ## 10. Dane kontekstowe do wklejania
 
-- Repo: `https://github.com/endis1306/Symulator-2d-periodic`, gałąź `develop`, commit `bfa7276`.
+- Repo: `https://github.com/endis1306/Symulator-2d-periodic`, gałąź `symulator-odbicia`, commit `181e6ce`.
 - Uruchamianie testów: `PYTHONPATH=. pytest -q tests` (wymaga `pydantic`, `lark`, `tqdm`, `pytest`).
 - Scenariusz referencyjny: `scenarios/seek_complex_scene/` (`.simdsl`, `.json`, `.log.jsonl`); `delta_t = 0.01`, 3500 iteracji, świat 100×80, obiekty: `moving_target` (koło r=3, m=6), `seeker_A` (wielokąt niewypukły, m=3), `seeker_B` (wielokąt niewypukły, m=1); brak obiektów statycznych; zniszczenie w kroku 3002.
 - Format `moved()`: koło `("circle", pos, r, Box)`, wielokąt `("polygon", points, edges, Box)`.
