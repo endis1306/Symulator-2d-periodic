@@ -355,3 +355,46 @@ def test_restore_from_state_resets_or_restores_collision_events() -> None:
     world.restore_from_state(collided_state)
     restored = world.serialize()
     assert restored.get("collision_events") == collided_state["collision_events"]
+
+
+def test_destroy_object_hit_after_solver_correction_is_destroyed() -> None:
+    # bounce_pusher wjeżdża w bounce_mid; korekcja solvera przesuwa bounce_mid na destroy_target
+    pusher = _make_ball("pusher", (10.0, 10.0), (50.0, 0.0), r=1.0, mode="bounce", restitution=1.0)
+    mid = _make_ball("mid", (12.01, 10.0), (0.0, 0.0), r=1.0, mode="bounce", restitution=1.0)
+    # Po korekcji w tej klatce mid zostanie przesunięty w prawo o ok. 0.195 -> x ~ 12.205,
+    # więc sięgnie destroy_target przy x = 14.15 (odległość przed korekcją: 2.14 > 2.0, po: ~1.945 < 2.0)
+    target = _make_ball("target", (14.15, 10.0), (0.0, 0.0), r=1.0, mode="destroy")
+    world = World(
+        world_box=Box(0.0, 0.0, 40.0, 40.0),
+        delta_t=0.01,
+        simobjs=[pusher, mid, target],
+    )
+    world.sync()
+    world.next_state()
+
+    assert target.get_destroyed() is True
+    assert target.has_collided() is True
+    assert mid.get_destroyed() is False
+
+
+def test_initial_destroy_collisions_record_collision_info() -> None:
+    # Gałąź bez obiektów bounce: dwa nakładające się obiekty destroy
+    d1 = _make_ball("d1", (10.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy")
+    d2 = _make_ball("d2", (11.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy")
+    w1 = World(world_box=Box(0.0, 0.0, 40.0, 40.0), delta_t=0.01, simobjs=[d1, d2])
+    w1.sync()
+    w1.check_and_destroy_initial_collisions()
+    assert d1.has_collided() is True
+    assert d2.has_collided() is True
+    assert d1.get_collisions()[0].other_id == "d2"
+    assert d2.get_collisions()[0].other_id == "d1"
+
+    # Gałąź z obiektem bounce: para mieszana destroy–bounce na starcie
+    b = _make_ball("b", (10.0, 10.0), (0.0, 0.0), r=1.0, mode="bounce")
+    d3 = _make_ball("d3", (11.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy")
+    w2 = World(world_box=Box(0.0, 0.0, 40.0, 40.0), delta_t=0.01, simobjs=[b, d3])
+    w2.sync()
+    w2.check_and_destroy_initial_collisions()
+    assert d3.has_collided() is True
+    assert d3.get_collisions()[0].other_id == "b"
+    assert b.has_collided() is False

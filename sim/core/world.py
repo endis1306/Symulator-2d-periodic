@@ -225,9 +225,12 @@ class World:
             for _, obj1, obj2 in collision_events:
                 if obj2 is None:
                     obj1.on_collision(None)
+                    self._record_destroy_collision(obj1, None)
                 else:
                     obj1.on_collision(obj2)
                     obj2.on_collision(obj1)
+                    self._record_destroy_collision(obj1, obj2)
+                    self._record_destroy_collision(obj2, obj1)
         else:
             for i in range(n):
                 obj1 = simobjs[i]
@@ -267,11 +270,15 @@ class World:
             for _, obj1, obj2 in collision_events:
                 if obj2 is None:
                     obj1.on_collision(None)
+                    self._record_destroy_collision(obj1, None)
                 elif obj2.collisionParams.mode == "bounce":
                     obj1.on_collision(obj2)
+                    self._record_destroy_collision(obj1, obj2)
                 else:
                     obj1.on_collision(obj2)
                     obj2.on_collision(obj1)
+                    self._record_destroy_collision(obj1, obj2)
+                    self._record_destroy_collision(obj2, obj1)
 
         self.pending_removal_ids = {
             obj.id
@@ -449,6 +456,25 @@ class World:
                             "impulse": float(ev.impulse),
                         }
                     )
+
+            # Ponowne wykrycie par mieszanych destroy–bounce po korekcjach pozycji solvera
+            seen_destroy_pairs = {(id(o1), id(o2)) for _, o1, o2 in destroy_events}
+            for i in range(n):
+                obj1, s1 = moved[i]
+                m1_bounce = obj1.collisionParams.mode == "bounce"
+                for j in range(i + 1, n):
+                    obj2, s2 = moved[j]
+                    if obj1.static and obj2.static:
+                        continue
+                    m2_bounce = obj2.collisionParams.mode == "bounce"
+                    if not (m1_bounce ^ m2_bounce):
+                        continue
+                    d_obj, b_obj = (obj2, obj1) if m1_bounce else (obj1, obj2)
+                    if d_obj.static or (id(d_obj), id(b_obj)) in seen_destroy_pairs:
+                        continue
+                    if shapes_collide(s1, s2):
+                        destroy_events.append((2, d_obj, b_obj))
+                        seen_destroy_pairs.add((id(d_obj), id(b_obj)))
 
             destroy_events.sort(key=lambda x: x[0], reverse=True)
             for _, obj1, obj2 in destroy_events:
