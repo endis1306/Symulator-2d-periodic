@@ -23,11 +23,14 @@ class World:
 
     time: float = 0.0
     state_index: int = 0
+    boundary: Optional[Boundary] = None
+    log_collision_events: bool = False
 
     id_to_obj: Dict[str, SimObject] = field(init=False)
     pending_removal_ids: set[str] = field(init=False)
 
     alive_objects: List[SimObject] = field(init=False)
+    _frame_collision_events: List[Dict[str, Any]] = field(init=False, default_factory=list)
 
     def serialize_init(self) -> dict:
         return {
@@ -48,11 +51,14 @@ class World:
 
 
     def serialize(self) -> dict:
-        return {
+        data: Dict[str, Any] = {
             "state_index": self.state_index,
             "time": self.time,
-            "objects": [obj.to_state_dict() for obj in self.simobjs]
+            "objects": [obj.to_state_dict() for obj in self.simobjs],
         }
+        if self.log_collision_events and self._frame_collision_events:
+            data["collision_events"] = list(self._frame_collision_events)
+        return data
 
 
     def sync(self):
@@ -159,6 +165,33 @@ class World:
     def get_state_index(self) -> int:
         return self.state_index
 
+    def _record_destroy_collision(self, obj: SimObject, other: Optional[SimObject]) -> None:
+        other_id = other.id if other is not None else None
+        kind = "object" if other is not None else "boundary"
+        obj.record_collision(
+            CollisionInfo(
+                other_id=other_id,
+                kind=kind,
+                point=None,
+                normal=None,
+                impulse=0.0,
+            )
+        )
+        if self.log_collision_events:
+            self._frame_collision_events.append(
+                {
+                    "a_id": obj.id,
+                    "b_id": other_id if other_id is not None else "boundary",
+                    "kind": kind,
+                    "point": None,
+                    "normal": None,
+                    "impulse": 0.0,
+                }
+            )
+
+    def _is_bounce_like(self, obj: SimObject) -> bool:
+        return obj.collisionParams.mode == "bounce" or obj.static
+
     def check_and_destroy_initial_collisions(self) -> bool:
         simobjs: list = list(self.alive_objects)
 
@@ -167,31 +200,77 @@ class World:
 
         self.id_to_obj = { obj.id: obj for obj in self.simobjs }
 
+        has_bounce = any(obj.collisionParams.mode == "bounce" for obj in simobjs)
         collision_events: list[tuple[int, SimObject, SimObject | None]] = []
         n: int = len(simobjs)
 
-        for i in range(n):
-            obj1 = simobjs[i]
-            s1 = obj1.to_moved_shape()
+        if not has_bounce:
+            for i in range(n):
+                obj1 = simobjs[i]
+                s1 = obj1.to_moved_shape()
 
-            if not self.world_box.intersects(s1[-1]):
-                collision_events.append((1, obj1, None))
+                if not self.world_box.intersects(s1[-1]):
+                    collision_events.append((1, obj1, None))
 
-            for j in range(i + 1, n):
-                obj2 = simobjs[j]
-                s2 = obj2.to_moved_shape()
+                for j in range(i + 1, n):
+                    obj2 = simobjs[j]
+                    s2 = obj2.to_moved_shape()
 
-                if shapes_collide(s1, s2):
-                    collision_events.append((2, obj1, obj2))
+                    if shapes_collide(s1, s2):
+                        collision_events.append((2, obj1, obj2))
 
-        collision_events.sort(key=lambda x: x[0], reverse=True)
+            collision_events.sort(key=lambda x: x[0], reverse=True)
 
-        for _, obj1, obj2 in collision_events:
-            if obj2 is None:
-                obj1.on_collision(None)
-            else:
-                obj1.on_collision(obj2)
-                obj2.on_collision(obj1)
+            for _, obj1, obj2 in collision_events:
+                if obj2 is None:
+                    obj1.on_collision(None)
+                else:
+                    obj1.on_collision(obj2)
+                    obj2.on_collision(obj1)
+        else:
+            for i in range(n):
+                obj1 = simobjs[i]
+                s1 = obj1.to_moved_shape()
+
+                if not self.world_box.intersects(s1[-1]):
+                    if not (obj1.collisionParams.mode == "bounce" and self.boundary is not None):
+                        collision_events.append((1, obj1, None))
+
+                for j in range(i + 1, n):
+                    obj2 = simobjs[j]
+                    if obj1.static and obj2.static:
+                        continue
+                    s2 = obj2.to_moved_shape()
+
+                    if not shapes_collide(s1, s2):
+                        continue
+
+                    m1_bounce = obj1.collisionParams.mode == "bounce"
+                    m2_bounce = obj2.collisionParams.mode == "bounce"
+
+                    if (m1_bounce and (m2_bounce or obj2.static)) or (m2_bounce and obj1.static):
+                        warnings.warn(
+                            f"Początkowe nakładanie obiektów w trybie bounce: '{obj1.id}' i '{obj2.id}'.",
+                            RuntimeWarning,
+                            stacklevel=2,
+                        )
+                    elif m1_bounce and not m2_bounce:
+                        collision_events.append((2, obj2, obj1))
+                    elif m2_bounce and not m1_bounce:
+                        collision_events.append((2, obj1, obj2))
+                    else:
+                        collision_events.append((2, obj1, obj2))
+
+            collision_events.sort(key=lambda x: x[0], reverse=True)
+
+            for _, obj1, obj2 in collision_events:
+                if obj2 is None:
+                    obj1.on_collision(None)
+                elif obj2.collisionParams.mode == "bounce":
+                    obj1.on_collision(obj2)
+                else:
+                    obj1.on_collision(obj2)
+                    obj2.on_collision(obj1)
 
         self.pending_removal_ids = {
             obj.id
@@ -218,6 +297,10 @@ class World:
 
     def next_state(self) -> bool:
         self.state_index += 1
+        for obj in self.simobjs:
+            obj.clear_frame_collisions()
+        self._frame_collision_events.clear()
+
         moved: List[Tuple[SimObject, Any]] = []
         for cid in self.pending_removal_ids:
             obj = self.id_to_obj.get(cid)
@@ -232,28 +315,153 @@ class World:
             if obj.physics_next_state(deltaT=self.delta_t):
                 moved.append((obj, obj.to_moved_shape()))
 
-        collision_events: list[tuple[int, SimObject, SimObject | None]] = []
+        has_bounce = any(obj.collisionParams.mode == "bounce" for obj, _ in moved)
         n: int = len(moved)
 
-        for i in range(n):
-            obj1, s1 = moved[i]
+        if not has_bounce:
+            collision_events: list[tuple[int, SimObject, SimObject | None]] = []
 
-            if not self.world_box.intersects(s1[-1]):
-                collision_events.append((1, obj1, None))
+            for i in range(n):
+                obj1, s1 = moved[i]
 
-            for j in range(i + 1, n):
-                obj2, s2 = moved[j]
-                if shapes_collide(s1, s2):
-                    collision_events.append((2, obj1, obj2))
+                if not self.world_box.intersects(s1[-1]):
+                    collision_events.append((1, obj1, None))
 
-        collision_events.sort(key=lambda x: x[0], reverse=True)
+                for j in range(i + 1, n):
+                    obj2, s2 = moved[j]
+                    if shapes_collide(s1, s2):
+                        collision_events.append((2, obj1, obj2))
 
-        for priority, obj1, obj2 in collision_events:
-            if obj2 is None:
-                obj1.on_collision(None)
-            else:
-                obj1.on_collision(obj2)
-                obj2.on_collision(obj1)
+            collision_events.sort(key=lambda x: x[0], reverse=True)
+
+            for priority, obj1, obj2 in collision_events:
+                if obj2 is None:
+                    obj1.on_collision(None)
+                    self._record_destroy_collision(obj1, None)
+                else:
+                    obj1.on_collision(obj2)
+                    obj2.on_collision(obj1)
+                    self._record_destroy_collision(obj1, obj2)
+                    self._record_destroy_collision(obj2, obj1)
+        else:
+            solver_bodies: List[SolverBody] = []
+            moved_to_solver: Dict[int, int] = {}
+            solver_to_moved: Dict[int, int] = {}
+
+            for idx, (obj, shape) in enumerate(moved):
+                if obj.collisionParams.mode == "bounce" or obj.static:
+                    inv_mass = 0.0 if obj.static else (1.0 / obj.bodyParams.mass)
+                    inv_I = 0.0 if obj.static else (1.0 / obj.bodyParams.I)
+                    s_idx = len(solver_bodies)
+                    solver_bodies.append(
+                        SolverBody(
+                            obj_id=obj.id,
+                            state=BodyState(
+                                pos=(float(obj.positionXY[0]), float(obj.positionXY[1])),
+                                vel=(float(obj.velocityXY[0]), float(obj.velocityXY[1])),
+                                omega=float(obj.omega),
+                                inv_mass=inv_mass,
+                                inv_I=inv_I,
+                            ),
+                            moved_shape=shape,
+                            collision_params=obj.collisionParams,
+                            static=obj.static,
+                        )
+                    )
+                    moved_to_solver[idx] = s_idx
+                    solver_to_moved[s_idx] = idx
+
+            bounce_pair_indices: List[Tuple[int, int]] = []
+            destroy_events: list[tuple[int, SimObject, SimObject | None]] = []
+
+            for i in range(n):
+                obj1, s1 = moved[i]
+
+                if obj1.collisionParams.mode != "bounce" and not obj1.static:
+                    if not self.world_box.intersects(s1[-1]):
+                        destroy_events.append((1, obj1, None))
+
+                for j in range(i + 1, n):
+                    obj2, s2 = moved[j]
+                    if obj1.static and obj2.static:
+                        continue
+
+                    m1_bounce = obj1.collisionParams.mode == "bounce"
+                    m2_bounce = obj2.collisionParams.mode == "bounce"
+
+                    if (m1_bounce and (m2_bounce or obj2.static)) or (m2_bounce and obj1.static):
+                        offsets = (
+                            self.boundary.pair_offsets(s1[-1], s2[-1])
+                            if self.boundary is not None
+                            else [(0.0, 0.0)]
+                        )
+                        box1 = s1[-1]
+                        box2 = s2[-1]
+                        if any(
+                            box1.intersects(
+                                Box(
+                                    box2.minx + ox,
+                                    box2.miny + oy,
+                                    box2.maxx + ox,
+                                    box2.maxy + oy,
+                                )
+                            )
+                            for ox, oy in offsets
+                        ):
+                            bounce_pair_indices.append((moved_to_solver[i], moved_to_solver[j]))
+                    else:
+                        if shapes_collide(s1, s2):
+                            if m1_bounce and not m2_bounce:
+                                destroy_events.append((2, obj2, obj1))
+                            elif m2_bounce and not m1_bounce:
+                                destroy_events.append((2, obj1, obj2))
+                            else:
+                                destroy_events.append((2, obj1, obj2))
+
+            solver_result = resolve_collisions(
+                solver_bodies,
+                bounce_pair_indices,
+                boundary=self.boundary,
+            )
+
+            for s_idx, s_body in enumerate(solver_bodies):
+                m_idx = solver_to_moved[s_idx]
+                obj = moved[m_idx][0]
+                if s_body.state.inv_mass > 0.0 and not obj.static:
+                    obj.positionXY = to_vec2M(s_body.state.pos[0], s_body.state.pos[1])
+                    obj.velocityXY = to_vec2M(s_body.state.vel[0], s_body.state.vel[1])
+                    obj.omega = float(s_body.state.omega)
+                    moved[m_idx] = (obj, obj.to_moved_shape())
+
+                for info in solver_result.per_object.get(obj.id, []):
+                    obj.record_collision(info)
+
+            if self.log_collision_events:
+                for ev in solver_result.events:
+                    self._frame_collision_events.append(
+                        {
+                            "a_id": ev.a_id,
+                            "b_id": ev.b_id if ev.b_id is not None else "boundary",
+                            "kind": ev.kind,
+                            "point": [float(ev.point[0]), float(ev.point[1])],
+                            "normal": [float(ev.normal[0]), float(ev.normal[1])],
+                            "impulse": float(ev.impulse),
+                        }
+                    )
+
+            destroy_events.sort(key=lambda x: x[0], reverse=True)
+            for _, obj1, obj2 in destroy_events:
+                if obj2 is None:
+                    obj1.on_collision(None)
+                    self._record_destroy_collision(obj1, None)
+                elif obj2.collisionParams.mode == "bounce":
+                    obj1.on_collision(obj2)
+                    self._record_destroy_collision(obj1, obj2)
+                else:
+                    obj1.on_collision(obj2)
+                    obj2.on_collision(obj1)
+                    self._record_destroy_collision(obj1, obj2)
+                    self._record_destroy_collision(obj2, obj1)
 
         self.pending_removal_ids = {
             obj.id
