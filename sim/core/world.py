@@ -72,6 +72,7 @@ class World:
     def restore_from_state(self, data: dict) -> None:
         self.state_index = data["state_index"]
         self.time = data["time"]
+        self._frame_collision_events = [dict(ev) for ev in data.get("collision_events", [])]
 
         states_by_id = {o["id"]: o for o in data["objects"]}
 

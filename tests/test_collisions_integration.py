@@ -328,3 +328,30 @@ def test_resolver_three_circles_refreshes_candidates_after_correction() -> None:
     assert b.state.pos[0] - a.state.pos[0] >= 2.0 - 0.05
     assert c.state.pos[0] - b.state.pos[0] >= 2.0 - 0.05
     assert c.state.pos[0] > 3.55
+
+
+def test_restore_from_state_resets_or_restores_collision_events() -> None:
+    o1 = _make_ball("a", (10.0, 10.0), (2.0, 0.0), r=1.0, mode="bounce", restitution=1.0)
+    o2 = _make_ball("b", (12.01, 10.0), (-2.0, 0.0), r=1.0, mode="bounce", restitution=1.0)
+    world = World(
+        world_box=Box(0.0, 0.0, 40.0, 40.0),
+        delta_t=0.01,
+        simobjs=[o1, o2],
+        log_collision_events=True,
+    )
+    world.sync()
+    clean_state = world.serialize()
+    assert "collision_events" not in clean_state
+
+    world.next_state()
+    collided_state = world.serialize()
+    assert "collision_events" in collided_state and len(collided_state["collision_events"]) == 1
+
+    # Odtworzenie czystej klatki nie może zostawić starych zdarzeń z poprzedniego kroku
+    world.restore_from_state(clean_state)
+    assert "collision_events" not in world.serialize()
+
+    # Odtworzenie klatki ze zdarzeniami zachowuje je w serialize()
+    world.restore_from_state(collided_state)
+    restored = world.serialize()
+    assert restored.get("collision_events") == collided_state["collision_events"]
