@@ -2,6 +2,7 @@ import math
 from typing import Any, List, Optional, Tuple
 
 from sim.geometry.box import Box
+from sim.systems.collisions.convex import decompose_convex, is_convex
 from sim.systems.collisions.types import Contact
 from sim.utils.collision_helpers import point_in_poly, project_polygon
 from sim.vectors.vec2d import Vec, vec_dot
@@ -193,6 +194,71 @@ def _contact_polygon_polygon(
     return Contact(normal=best_axis, depth=min_overlap, point=point)
 
 
+def _polygon_convex_parts(
+    points: List[Vec],
+    edges: List[Tuple[Vec, Vec]],
+    box: Box,
+) -> List[Tuple[List[Vec], List[Tuple[Vec, Vec]], Box]]:
+    if is_convex(points):
+        return [(points, edges, box)]
+
+    result: List[Tuple[List[Vec], List[Tuple[Vec, Vec]], Box]] = []
+    for part_pts in decompose_convex(points):
+        n = len(part_pts)
+        part_edges = [(part_pts[i], part_pts[(i + 1) % n]) for i in range(n)]
+        part_box = Box.from_points(part_pts)
+        result.append((part_pts, part_edges, part_box))
+    return result
+
+
+def _contact_circle_polygon_any(
+    center: Any,
+    r: float,
+    circle_box: Box,
+    points: List[Vec],
+    edges: List[Tuple[Vec, Vec]],
+    poly_box: Box,
+) -> Optional[Contact]:
+    parts = _polygon_convex_parts(points, edges, poly_box)
+    if len(parts) == 1:
+        return _contact_circle_polygon(center, r, parts[0][0], parts[0][1])
+
+    best: Optional[Contact] = None
+    for part_pts, part_edges, part_box in parts:
+        if not circle_box.intersects(part_box):
+            continue
+        c = _contact_circle_polygon(center, r, part_pts, part_edges)
+        if c is not None and (best is None or c.depth > best.depth):
+            best = c
+    return best
+
+
+def _contact_polygon_polygon_any(
+    points_a: List[Vec],
+    edges_a: List[Tuple[Vec, Vec]],
+    box_a: Box,
+    points_b: List[Vec],
+    edges_b: List[Tuple[Vec, Vec]],
+    box_b: Box,
+) -> Optional[Contact]:
+    parts_a = _polygon_convex_parts(points_a, edges_a, box_a)
+    parts_b = _polygon_convex_parts(points_b, edges_b, box_b)
+    if len(parts_a) == 1 and len(parts_b) == 1:
+        return _contact_polygon_polygon(
+            parts_a[0][0], parts_a[0][1], parts_b[0][0], parts_b[0][1]
+        )
+
+    best: Optional[Contact] = None
+    for pts_a, ed_a, pbox_a in parts_a:
+        for pts_b, ed_b, pbox_b in parts_b:
+            if not pbox_a.intersects(pbox_b):
+                continue
+            c = _contact_polygon_polygon(pts_a, ed_a, pts_b, ed_b)
+            if c is not None and (best is None or c.depth > best.depth):
+                best = c
+    return best
+
+
 def compute_contact(
     moved_a: Tuple[Any, ...],
     moved_b: Tuple[Any, ...],
@@ -200,7 +266,8 @@ def compute_contact(
     """
     Oblicza kontakt (normalna od A do B, głębokość > 0, punkt w świecie)
     dla pary kształtów zwróconych przez Shape.moved().
-    Dla wielokątów zakłada wypukłość i kolejność wierzchołków CCW.
+    Dla wielokątów niewypukłych rozkłada kształt na części wypukłe i wybiera
+    kontakt o największej głębokości.
     """
     type_a = moved_a[0]
     type_b = moved_b[0]
@@ -215,10 +282,14 @@ def compute_contact(
         return _contact_circle_circle(moved_a[1], moved_a[2], moved_b[1], moved_b[2])
 
     if type_a == "circle" and type_b == "polygon":
-        return _contact_circle_polygon(moved_a[1], moved_a[2], moved_b[1], moved_b[2])
+        return _contact_circle_polygon_any(
+            moved_a[1], moved_a[2], box_a, moved_b[1], moved_b[2], box_b
+        )
 
     if type_a == "polygon" and type_b == "circle":
-        c = _contact_circle_polygon(moved_b[1], moved_b[2], moved_a[1], moved_a[2])
+        c = _contact_circle_polygon_any(
+            moved_b[1], moved_b[2], box_b, moved_a[1], moved_a[2], box_a
+        )
         if c is None:
             return None
         return Contact(
@@ -228,8 +299,8 @@ def compute_contact(
         )
 
     if type_a == "polygon" and type_b == "polygon":
-        return _contact_polygon_polygon(
-            moved_a[1], moved_a[2], moved_b[1], moved_b[2]
+        return _contact_polygon_polygon_any(
+            moved_a[1], moved_a[2], box_a, moved_b[1], moved_b[2], box_b
         )
 
     return None
