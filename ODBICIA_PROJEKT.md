@@ -315,16 +315,16 @@ Integracyjne:
 
 ## 8. Plan wdrożenia (małe PR-y)
 
-| PR | Zakres | Zmienia zachowanie symulacji? |
-|---|---|---|
-| 1 | `material.py`, `contact.py` (koło–koło, koło–wypukły, SAT) + testy jednostkowe | nie |
-| 2 | `impulse.py`, `correction.py` + testy | nie |
-| 3 | `CollisionConfig`, builder, `exclude_none`, `to_spec_dict` warunkowo, poluzowanie `drag_lin_*` | nie (domyślnie `destroy`) |
+| PR | Zakres                                                                                                                                                              | Zmienia zachowanie symulacji? |
+|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|---|
+| 1 | `material.py`, `contact.py` (koło–koło, koło–wypukły, SAT) + testy jednostkowe                                                                                      | nie |
+| 2 | `impulse.py`, `correction.py` + testy                                                                                                                               | nie |
+| 3 | `CollisionConfig`, builder, `exclude_none`, `to_spec_dict` warunkowo, poluzowanie `drag_lin_*`                                                                      | nie (domyślnie `destroy`) |
 | 4 | `resolver.py` + integracja w `World`, bieżące dane kolizji na `SimObject` (`has_collided`/`get_collisions`) + opcjonalne `"collision_events"` w `World.serialize()` | tylko dla `bounce` (API kolizji też dla `destroy`, bez zmiany logu domyślnego) |
-| 5 | `boundary.py` (`Boundary`, `WallBoundary` z `e = 0`), `boundary` w configu świata | tylko dla `bounce` |
-| 6 | `convex.py`: rozkład niewypukłych | tylko dla `bounce` |
-| 7 | tarcie, logowanie zdarzeń, sub-stepping (opcjonalnie) | tylko dla `bounce` |
-| 8 (przyszłość) | `TorusBoundary`, `pair_offsets`, dostosowanie sensorów, logiki i replayera | tak, osobny projekt |
+| 5 | `boundary.py` (`Boundary`, `WallBoundary` z `e = 0`), `boundary` w configu świata                                                                                   | tylko dla `bounce` |
+| 6 | `convex.py`: rozkład niewypukłych                                                                                                                                   | tylko dla `bounce` |
+| 7 | tarcie (Nie wykonywać), logowanie zdarzeń(Nie wykonywać), sub-stepping (Nie wykonywać)                                                                              | tylko dla `bounce` |
+| 8 (przyszłość) | `TorusBoundary`, `pair_offsets`, dostosowanie sensorów, logiki i replayera                                                                                          | tak, osobny projekt |
 
 Kryterium akceptacji każdego PR-a: 19 istniejących testów zielone + nowe testy danego modułu.
 
