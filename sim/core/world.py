@@ -139,8 +139,8 @@ class World:
                     )
 
         self.normalize_destroyed_removed_flags()
-        self.check_and_destroy_initial_collisions()
         self.rebuild_alive_objects()
+        self.check_and_destroy_initial_collisions()
         self.compute_perception()
 
     def __post_init__(self):

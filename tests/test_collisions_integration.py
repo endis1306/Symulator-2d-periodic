@@ -406,3 +406,35 @@ def test_initial_destroy_collisions_record_collision_info() -> None:
     assert d3.has_collided() is True
     assert d3.get_collisions()[0].other_id == "b"
     assert b.has_collided() is False
+
+
+def test_restore_from_state_does_not_duplicate_destroyed_events() -> None:
+    d1 = _make_ball("d1", (10.0, 10.0), (2.0, 0.0), r=1.0, mode="destroy")
+    d2 = _make_ball("d2", (12.01, 10.0), (-2.0, 0.0), r=1.0, mode="destroy")
+    world = World(
+        world_box=Box(0.0, 0.0, 40.0, 40.0),
+        delta_t=0.01,
+        simobjs=[d1, d2],
+        log_collision_events=True,
+    )
+    world.sync()
+    world.next_state()
+    collided_state = world.serialize()
+    assert len(collided_state.get("collision_events", [])) == 2
+
+    # Odtwarzamy na świeżym świecie (gdzie oba obiekty są początkowo żywe)
+    d1_fresh = _make_ball("d1", (10.0, 10.0), (2.0, 0.0), r=1.0, mode="destroy")
+    d2_fresh = _make_ball("d2", (12.01, 10.0), (-2.0, 0.0), r=1.0, mode="destroy")
+    world2 = World(
+        world_box=Box(0.0, 0.0, 40.0, 40.0),
+        delta_t=0.01,
+        simobjs=[d1_fresh, d2_fresh],
+        log_collision_events=True,
+    )
+    world2.sync()
+    world2.restore_from_state(collided_state)
+
+    restored = world2.serialize()
+    assert len(restored.get("collision_events", [])) == 2
+    assert len(d1_fresh.get_collisions()) == 1
+    assert len(d2_fresh.get_collisions()) == 1
