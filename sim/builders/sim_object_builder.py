@@ -3,6 +3,7 @@ from sim.builders.shape_builder import build_shape, Shape
 from sim.builders.engines_control_builder import build_engines_control, EnginesControl
 from sim.builders.sensors_control_builder import build_sensors_control, SensorsControl
 from sim.builders.body_params_builder import build_body_params, BodyParams
+from sim.builders.collision_params_builder import build_collision_params, CollisionParams
 from sim.builders.build_logic import build_logic, Logic
 from sim.vectors.vec2dM import to_vec2M
 from sim.core.sim_object import SimObject
@@ -26,6 +27,7 @@ def build_simobject(obj_def: Dict[str, Any]) -> SimObject:
     try:
         shape: Shape = build_shape(obj_def)
         bodyParams: BodyParams = build_body_params(obj_def)
+        collisionParams: CollisionParams = build_collision_params(obj_def)
         enginesControl: EnginesControl = build_engines_control(obj_def)
         sensorsControl: SensorsControl = build_sensors_control(obj_def)
         logic: Logic = build_logic(obj_def)
@@ -50,6 +52,7 @@ def build_simobject(obj_def: Dict[str, Any]) -> SimObject:
             theta=theta,
             omega=omega,
             bodyParams=bodyParams,
+            collisionParams=collisionParams,
             enginesControl=enginesControl,
             sensorsControl=sensorsControl,
             logic=logic,

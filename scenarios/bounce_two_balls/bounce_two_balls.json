@@ -1,0 +1,87 @@
+{
+  "delta_t": 0.01,
+  "iterations": 200,
+  "boundary_point": [
+    100.0,
+    50.0
+  ],
+  "log_file": "logs/bounce_two_balls.log.jsonl",
+  "boundary": {
+    "type": "walls",
+    "restitution": 0.0
+  },
+  "objects": [
+    {
+      "id": "ball_left",
+      "shape": {
+        "type": "circle",
+        "r": 3.0
+      },
+      "positionXY": [
+        40.0,
+        25.0
+      ],
+      "velocityXY": [
+        10.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.0,
+        "drag_lin_side": 0.0,
+        "drag_rot": 0.0,
+        "I": 4.5,
+        "mass": 1.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 1.0,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "ball_right",
+      "shape": {
+        "type": "circle",
+        "r": 3.0
+      },
+      "positionXY": [
+        60.0,
+        25.0
+      ],
+      "velocityXY": [
+        -10.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.0,
+        "drag_lin_side": 0.0,
+        "drag_rot": 0.0,
+        "I": 4.5,
+        "mass": 1.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 1.0,
+        "friction": 0.0
+      }
+    }
+  ]
+}

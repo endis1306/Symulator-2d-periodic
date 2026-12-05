@@ -1,0 +1,64 @@
+world {
+  delta_t: 0.01;
+  iterations: 200;
+  boundary_point: [100, 50];
+  log_file: "logs/bounce_two_balls.log.jsonl";
+  boundary {
+    type: "walls";
+    restitution: 0.0;
+  }
+
+  object "ball_left" {
+    positionXY: [40, 25];
+    velocityXY: [10.0, 0.0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+
+    shape: circle(r = 3.0);
+
+    bodyParams {
+      drag_lin_forward: 0.0;
+      drag_lin_side:    0.0;
+      drag_rot:         0.0;
+      I:                4.5;
+      mass:             1.0;
+    }
+
+    collision {
+      mode: "bounce";
+      restitution: 1.0;
+    }
+
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  object "ball_right" {
+    positionXY: [60, 25];
+    velocityXY: [-10.0, 0.0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+
+    shape: circle(r = 3.0);
+
+    bodyParams {
+      drag_lin_forward: 0.0;
+      drag_lin_side:    0.0;
+      drag_rot:         0.0;
+      I:                4.5;
+      mass:             1.0;
+    }
+
+    collision {
+      mode: "bounce";
+      restitution: 1.0;
+    }
+
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+}

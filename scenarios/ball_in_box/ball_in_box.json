@@ -1,0 +1,51 @@
+{
+  "delta_t": 0.01,
+  "iterations": 1000,
+  "boundary_point": [
+    40.0,
+    30.0
+  ],
+  "log_file": "logs/ball_in_box.log.jsonl",
+  "boundary": {
+    "type": "walls",
+    "restitution": 0.0
+  },
+  "objects": [
+    {
+      "id": "ball",
+      "shape": {
+        "type": "circle",
+        "r": 3.0
+      },
+      "positionXY": [
+        20.0,
+        15.0
+      ],
+      "velocityXY": [
+        25.0,
+        12.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.0,
+        "drag_lin_side": 0.0,
+        "drag_rot": 0.0,
+        "I": 4.5,
+        "mass": 1.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 1.0,
+        "friction": 0.0
+      }
+    }
+  ]
+}

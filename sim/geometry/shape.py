@@ -3,6 +3,7 @@ from typing import Optional, Callable
 from sim.vectors.vec2dM import *
 from sim.vectors.vec2d import *
 from sim.geometry.box import Box
+from sim.systems.collisions.convex import decompose_convex
 from sim.utils.collision_helpers import segments_intersect, point_in_poly
 from sim.utils.angular_helper import norm_pm_pi
 # --------------------------
@@ -79,6 +80,7 @@ class Circle(Shape):
 class Polygon(Shape):
     points: List[Vec] = field(default_factory=list)
     points_quantity: int = field(init=False)
+    _convex_parts_local: List[List[Vec]] = field(init=False, repr=False, default_factory=list)
 
     def __post_init__(self):
 
@@ -94,6 +96,7 @@ class Polygon(Shape):
 
 
         self._validate_and_ensure_ccw()
+        self._convex_parts_local = decompose_convex(self.points)
 
 
     def _validate_and_ensure_ccw(self, eps: float = 1e-9):
@@ -151,22 +154,26 @@ class Polygon(Shape):
     def local_shape(self) -> Tuple[str, List[Vec]]:
         return "polygon", self.points
 
-    def moved(self) -> Tuple[str, List[Vec], List[Tuple[Vec, Vec]], Box]:
-        pos: VecM = self.get_sync_object_positionXY()
-        theta: float = self.get_sync_object_theta()
+    @property
+    def convex_parts_local(self) -> List[List[Vec]]:
+        """Zwraca zcache'owany rozkład wielokąta na części wypukłe w układzie lokalnym."""
+        return self._convex_parts_local
 
-        c = math.cos(theta)
-        s = math.sin(theta)
-
+    @staticmethod
+    def _transform_part_to_moved(
+        local_points: List[Vec],
+        pos: VecM,
+        c: float,
+        s: float,
+    ) -> Tuple[str, List[Vec], List[Tuple[Vec, Vec]], Box]:
         global_points: List[Vec] = []
-        for lx, ly in self.points:
+        for lx, ly in local_points:
             rx = c * lx - s * ly
             ry = s * lx + c * ly
             gx = pos[0] + rx
             gy = pos[1] + ry
             global_points.append(to_vec2(gx, gy))
 
-        # zrób segmenty z global_points (pojedyncze przejście)
         global_edges: List[Tuple[Vec, Vec]] = []
         n = len(global_points)
         for i in range(n):
@@ -174,6 +181,28 @@ class Polygon(Shape):
 
         box: Box = Box.from_points(global_points)
         return "polygon", global_points, global_edges, box
+
+    def moved(self) -> Tuple[str, List[Vec], List[Tuple[Vec, Vec]], Box]:
+        pos: VecM = self.get_sync_object_positionXY()
+        theta: float = self.get_sync_object_theta()
+
+        c = math.cos(theta)
+        s = math.sin(theta)
+
+        return self._transform_part_to_moved(self.points, pos, c, s)
+
+    def convex_parts_moved(self) -> List[Tuple[str, List[Vec], List[Tuple[Vec, Vec]], Box]]:
+        """Zwraca listę wypukłych części wielokąta w formacie krotek `moved()`."""
+        pos: VecM = self.get_sync_object_positionXY()
+        theta: float = self.get_sync_object_theta()
+
+        c = math.cos(theta)
+        s = math.sin(theta)
+
+        return [
+            self._transform_part_to_moved(part, pos, c, s)
+            for part in self._convex_parts_local
+        ]
 
 
 # typ pomocniczy

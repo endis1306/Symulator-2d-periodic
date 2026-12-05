@@ -21,7 +21,7 @@ def convert_dsl_to_json(
             print(e)
             raise SystemExit(1)
 
-        data = config.model_dump()
+        data = config.model_dump(exclude_none=True)
     else:
         data = raw_dict
 
