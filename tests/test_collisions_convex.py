@@ -212,6 +212,7 @@ def test_resolver_uses_precomputed_parts_and_updates_transforms(monkeypatch):
     from sim.core.body_params import BodyParams
     from sim.core.sim_object import SimObject
     from sim.core.world import World
+    from sim.geometry import shape as shape_mod
     from sim.systems.collisions import convex as convex_mod
     from sim.systems.collisions.types import CollisionParams
     from sim.systems.logic.logic import Logic
@@ -249,11 +250,11 @@ def test_resolver_uses_precomputed_parts_and_updates_transforms(monkeypatch):
     world.sync()
 
     # Podczas kroku symulacji decompose_convex nie może być wołane ponownie
-    monkeypatch.setattr(
-        convex_mod,
-        "decompose_convex",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("decompose_convex called at runtime")),
-    )
+    def _forbid_decompose(*_args, **_kwargs):
+        raise AssertionError("decompose_convex called at runtime")
+
+    monkeypatch.setattr(convex_mod, "decompose_convex", _forbid_decompose)
+    monkeypatch.setattr(shape_mod, "decompose_convex", _forbid_decompose)
 
     world.next_state()
     assert cross_obj.has_collided() is True
