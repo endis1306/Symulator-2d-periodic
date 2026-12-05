@@ -409,6 +409,11 @@ class World:
                     inv_mass = 0.0 if obj.static else (1.0 / obj.bodyParams.mass)
                     inv_I = 0.0 if obj.static else (1.0 / obj.bodyParams.I)
                     s_idx = len(solver_bodies)
+                    collision_parts = (
+                        obj.shape.convex_parts_moved()
+                        if hasattr(obj.shape, "convex_parts_moved")
+                        else None
+                    )
                     solver_bodies.append(
                         SolverBody(
                             obj_id=obj.id,
@@ -422,6 +427,7 @@ class World:
                             moved_shape=shape,
                             collision_params=obj.collisionParams,
                             static=obj.static,
+                            collision_parts=collision_parts,
                         )
                     )
                     moved_to_solver[idx] = s_idx

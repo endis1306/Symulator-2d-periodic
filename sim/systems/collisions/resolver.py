@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from sim.geometry.box import Box
 from sim.systems.collisions.boundary import Boundary
-from sim.systems.collisions.contact import compute_contact
+from sim.systems.collisions.contact import compute_contact_parts
 from sim.systems.collisions.correction import correct_positions
 from sim.systems.collisions.impulse import resolve_contact
 from sim.systems.collisions.material import RestitutionMixMode, mix_restitution
@@ -24,6 +24,7 @@ class SolverBody:
     moved_shape: Any
     collision_params: CollisionParams
     static: bool = False
+    collision_parts: Optional[List[Any]] = None
 
 
 @dataclass(frozen=True)
@@ -72,11 +73,15 @@ def _translate_moved_shape(moved_shape: Any, dx: float, dy: float) -> Any:
 
 
 def _shift_moved_shape_to_state(body: SolverBody, old_pos: Vec) -> None:
-    """Odświeża `body.moved_shape` po zmianie `body.state.pos`."""
+    """Odświeża `body.moved_shape` i `body.collision_parts` po zmianie `body.state.pos`."""
     dx = float(body.state.pos[0]) - float(old_pos[0])
     dy = float(body.state.pos[1]) - float(old_pos[1])
     if dx != 0.0 or dy != 0.0:
         body.moved_shape = _translate_moved_shape(body.moved_shape, dx, dy)
+        if body.collision_parts is not None:
+            body.collision_parts = [
+                _translate_moved_shape(part, dx, dy) for part in body.collision_parts
+            ]
 
 
 def _offset_moved_shape(moved_shape: Any, offset: Vec) -> Any:
@@ -141,10 +146,12 @@ def _collect_object_contacts(
             if boundary is not None
             else [(0.0, 0.0)]
         )
+        parts_a = a.collision_parts if a.collision_parts is not None else [a.moved_shape]
+        parts_b = b.collision_parts if b.collision_parts is not None else [b.moved_shape]
         best_contact: Optional[Contact] = None
         for offset in offsets:
-            shifted_b = _offset_moved_shape(b.moved_shape, offset)
-            c = compute_contact(a.moved_shape, shifted_b)
+            shifted_parts_b = [_offset_moved_shape(part, offset) for part in parts_b]
+            c = compute_contact_parts(parts_a, shifted_parts_b)
             if c is not None and (best_contact is None or c.depth > best_contact.depth):
                 best_contact = c
         if best_contact is not None:
