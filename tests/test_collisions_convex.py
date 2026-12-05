@@ -260,3 +260,50 @@ def test_resolver_uses_precomputed_parts_and_updates_transforms(monkeypatch):
     assert cross_obj.has_collided() is True
     assert ball_obj.has_collided() is True
     assert ball_obj.velocityXY[0] > 0.0
+
+
+def test_resolve_collisions_disjoint_concave_polygons_without_collision_parts():
+    from sim.systems.collisions.resolver import SolverBody, resolve_collisions
+    from sim.systems.collisions.types import BodyState, CollisionParams
+
+    l_shape: List[Vec] = [
+        (-2.0, -2.0),
+        (2.0, -2.0),
+        (2.0, 0.0),
+        (0.0, 0.0),
+        (0.0, 2.0),
+        (-2.0, 2.0),
+    ]
+    l_shape_2: List[Vec] = [
+        (-2.0, 0.0),
+        (0.0, 0.0),
+        (0.0, -2.0),
+        (2.0, -2.0),
+        (2.0, 2.0),
+        (-2.0, 2.0),
+    ]
+    poly_a = Polygon(points=l_shape)
+    poly_a.sync(_DummyBody((0.0, 0.0), theta=0.0))
+    poly_b = Polygon(points=l_shape_2)
+    poly_b.sync(_DummyBody((2.5, 2.5), theta=0.0))
+
+    # AABB obu wklęsłych wielokątów się przecinają, ale kształty są rozłączne
+    assert poly_a.moved()[-1].intersects(poly_b.moved()[-1])
+
+    body_a = SolverBody(
+        obj_id="a",
+        state=BodyState(pos=(0.0, 0.0), vel=(0.0, 0.0), omega=0.0, inv_mass=1.0, inv_I=1.0),
+        moved_shape=poly_a.moved(),
+        collision_params=CollisionParams(mode="bounce", restitution=1.0),
+    )
+    body_b = SolverBody(
+        obj_id="b",
+        state=BodyState(pos=(2.5, 2.5), vel=(-1.0, -1.0), omega=0.0, inv_mass=1.0, inv_I=1.0),
+        moved_shape=poly_b.moved(),
+        collision_params=CollisionParams(mode="bounce", restitution=1.0),
+    )
+
+    res = resolve_collisions([body_a, body_b], [(0, 1)], boundary=None, iterations=4)
+    assert res.events == []
+    assert res.per_object["a"] == []
+    assert res.per_object["b"] == []

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 from sim.geometry.box import Box
 from sim.systems.collisions.boundary import Boundary
 from sim.systems.collisions.contact import compute_contact_parts
+from sim.systems.collisions.convex import decompose_convex, is_convex
 from sim.systems.collisions.correction import correct_positions
 from sim.systems.collisions.impulse import resolve_contact
 from sim.systems.collisions.material import RestitutionMixMode, mix_restitution
@@ -129,6 +130,22 @@ def _collect_candidate_pairs(
     return pairs
 
 
+def _get_collision_parts(body: SolverBody) -> List[Any]:
+    """Zwraca części wypukłe ciała; wklęsły wielokąt bez `collision_parts` rozkłada raz."""
+    if body.collision_parts is not None:
+        return body.collision_parts
+    shape = body.moved_shape
+    if shape and shape[0] == "polygon" and not is_convex(shape[1]):
+        parts: List[Any] = []
+        for part_pts in decompose_convex(shape[1]):
+            n = len(part_pts)
+            part_edges = [(part_pts[k], part_pts[(k + 1) % n]) for k in range(n)]
+            parts.append(("polygon", part_pts, part_edges, Box.from_points(part_pts)))
+        body.collision_parts = parts
+        return parts
+    return [shape]
+
+
 def _collect_object_contacts(
     bodies: Sequence[SolverBody],
     pair_indices: Sequence[Tuple[int, int]],
@@ -146,8 +163,8 @@ def _collect_object_contacts(
             if boundary is not None
             else [(0.0, 0.0)]
         )
-        parts_a = a.collision_parts if a.collision_parts is not None else [a.moved_shape]
-        parts_b = b.collision_parts if b.collision_parts is not None else [b.moved_shape]
+        parts_a = _get_collision_parts(a)
+        parts_b = _get_collision_parts(b)
         best_contact: Optional[Contact] = None
         for offset in offsets:
             shifted_parts_b = [_offset_moved_shape(part, offset) for part in parts_b]
