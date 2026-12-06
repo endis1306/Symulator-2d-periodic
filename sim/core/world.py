@@ -241,6 +241,27 @@ class World:
     def _is_bounce_like(self, obj: SimObject) -> bool:
         return obj.collisionParams.mode == "bounce" or obj.static
 
+    def _apply_destroy_events(
+        self, events: list[tuple[int, SimObject, SimObject | None]]
+    ) -> None:
+        """Przetwarza zdarzenia kolizji trybu `destroy`; obiekty `static` i `bounce` nie giną."""
+        events.sort(key=lambda x: x[0], reverse=True)
+        for _, obj1, obj2 in events:
+            if obj2 is None:
+                if not obj1.static:
+                    obj1.on_collision(None)
+                    self._record_destroy_collision(obj1, None)
+                continue
+
+            if not obj1.static and obj1.collisionParams.mode != "bounce":
+                obj1.on_collision(obj2)
+            self._record_destroy_collision(obj1, obj2)
+
+            if obj2.collisionParams.mode != "bounce":
+                if not obj2.static:
+                    obj2.on_collision(obj1)
+                self._record_destroy_collision(obj2, obj1)
+
     def check_and_destroy_initial_collisions(self) -> bool:
         simobjs: list = list(self.alive_objects)
 
@@ -263,22 +284,14 @@ class World:
 
                 for j in range(i + 1, n):
                     obj2 = simobjs[j]
+                    if obj1.static and obj2.static:
+                        continue
                     s2 = obj2.to_moved_shape()
 
                     if shapes_collide(s1, s2):
                         collision_events.append((2, obj1, obj2))
 
-            collision_events.sort(key=lambda x: x[0], reverse=True)
-
-            for _, obj1, obj2 in collision_events:
-                if obj2 is None:
-                    obj1.on_collision(None)
-                    self._record_destroy_collision(obj1, None)
-                else:
-                    obj1.on_collision(obj2)
-                    obj2.on_collision(obj1)
-                    self._record_destroy_collision(obj1, obj2)
-                    self._record_destroy_collision(obj2, obj1)
+            self._apply_destroy_events(collision_events)
         else:
             for i in range(n):
                 obj1 = simobjs[i]
@@ -313,20 +326,7 @@ class World:
                     else:
                         collision_events.append((2, obj1, obj2))
 
-            collision_events.sort(key=lambda x: x[0], reverse=True)
-
-            for _, obj1, obj2 in collision_events:
-                if obj2 is None:
-                    obj1.on_collision(None)
-                    self._record_destroy_collision(obj1, None)
-                elif obj2.collisionParams.mode == "bounce":
-                    obj1.on_collision(obj2)
-                    self._record_destroy_collision(obj1, obj2)
-                else:
-                    obj1.on_collision(obj2)
-                    obj2.on_collision(obj1)
-                    self._record_destroy_collision(obj1, obj2)
-                    self._record_destroy_collision(obj2, obj1)
+            self._apply_destroy_events(collision_events)
 
         self.pending_removal_ids = {
             obj.id
@@ -385,20 +385,12 @@ class World:
 
                 for j in range(i + 1, n):
                     obj2, s2 = moved[j]
+                    if obj1.static and obj2.static:
+                        continue
                     if shapes_collide(s1, s2):
                         collision_events.append((2, obj1, obj2))
 
-            collision_events.sort(key=lambda x: x[0], reverse=True)
-
-            for priority, obj1, obj2 in collision_events:
-                if obj2 is None:
-                    obj1.on_collision(None)
-                    self._record_destroy_collision(obj1, None)
-                else:
-                    obj1.on_collision(obj2)
-                    obj2.on_collision(obj1)
-                    self._record_destroy_collision(obj1, obj2)
-                    self._record_destroy_collision(obj2, obj1)
+            self._apply_destroy_events(collision_events)
         else:
             solver_bodies: List[SolverBody] = []
             moved_to_solver: Dict[int, int] = {}
@@ -530,19 +522,7 @@ class World:
                         destroy_events.append((2, d_obj, b_obj))
                         seen_destroy_pairs.add((id(d_obj), id(b_obj)))
 
-            destroy_events.sort(key=lambda x: x[0], reverse=True)
-            for _, obj1, obj2 in destroy_events:
-                if obj2 is None:
-                    obj1.on_collision(None)
-                    self._record_destroy_collision(obj1, None)
-                elif obj2.collisionParams.mode == "bounce":
-                    obj1.on_collision(obj2)
-                    self._record_destroy_collision(obj1, obj2)
-                else:
-                    obj1.on_collision(obj2)
-                    obj2.on_collision(obj1)
-                    self._record_destroy_collision(obj1, obj2)
-                    self._record_destroy_collision(obj2, obj1)
+            self._apply_destroy_events(destroy_events)
 
         self.pending_removal_ids = {
             obj.id

@@ -438,3 +438,60 @@ def test_restore_from_state_does_not_duplicate_destroyed_events() -> None:
     assert len(restored.get("collision_events", [])) == 2
     assert len(d1_fresh.get_collisions()) == 1
     assert len(d2_fresh.get_collisions()) == 1
+
+
+@pytest.mark.parametrize("with_bounce", [False, True])
+def test_destroy_vs_static_does_not_destroy_static(with_bounce: bool) -> None:
+    # next_state(): dron(destroy) wlatuje w przeszkodę static(destroy)
+    drone = _make_ball("drone", (10.0, 10.0), (5.0, 0.0), r=1.0, mode="destroy")
+    wall = _make_ball("wall", (12.02, 10.0), (0.0, 0.0), r=1.0, mode="destroy", static=True)
+    objs = [drone, wall]
+    if with_bounce:
+        objs.append(_make_ball("bouncer", (30.0, 30.0), (0.0, 0.0), r=1.0, mode="bounce"))
+
+    world = World(world_box=Box(0.0, 0.0, 40.0, 40.0), delta_t=0.01, simobjs=objs)
+    world.sync()
+    world.next_state()
+
+    assert drone.get_destroyed() is True
+    assert drone.has_collided() is True
+    assert wall.get_destroyed() is False
+    assert wall.get_removed() is False
+    assert wall.has_collided() is True
+    assert "wall" not in world.pending_removal_ids
+    assert "drone" in world.pending_removal_ids
+
+
+@pytest.mark.parametrize("with_bounce", [False, True])
+def test_initial_destroy_vs_static_does_not_destroy_static(with_bounce: bool) -> None:
+    # check_and_destroy_initial_collisions(): nakładanie drone(destroy) i static(destroy) na starcie
+    drone = _make_ball("drone", (10.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy")
+    wall = _make_ball("wall", (11.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy", static=True)
+    objs = [drone, wall]
+    if with_bounce:
+        objs.append(_make_ball("bouncer", (30.0, 30.0), (0.0, 0.0), r=1.0, mode="bounce"))
+
+    world = World(world_box=Box(0.0, 0.0, 40.0, 40.0), delta_t=0.01, simobjs=objs)
+    world.sync()
+    world.check_and_destroy_initial_collisions()
+
+    assert drone.get_destroyed() is True
+    assert drone.has_collided() is True
+    assert wall.get_destroyed() is False
+    assert wall.has_collided() is True
+    assert "wall" not in world.pending_removal_ids
+    assert "drone" in world.pending_removal_ids
+
+
+def test_static_static_pair_skipped_without_bounce() -> None:
+    s1 = _make_ball("s1", (10.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy", static=True)
+    s2 = _make_ball("s2", (11.0, 10.0), (0.0, 0.0), r=1.0, mode="destroy", static=True)
+    world = World(world_box=Box(0.0, 0.0, 40.0, 40.0), delta_t=0.01, simobjs=[s1, s2])
+    world.sync()
+    world.check_and_destroy_initial_collisions()
+    world.next_state()
+
+    assert s1.get_destroyed() is False
+    assert s2.get_destroyed() is False
+    assert s1.has_collided() is False
+    assert s2.has_collided() is False
