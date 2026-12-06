@@ -313,6 +313,8 @@ class RadialSector(Shape):
             global_rays.append((g_angle, (rx, ry)))
 
         global_start, global_end = self.get_global_angle_span()
-        sector_box = Box.from_radial_sector(center, self.max_range, global_start, global_end)
+        sector_box = Box.from_radial_sector(
+            center, self.max_range, global_start, global_end, fov=self.fov
+        )
 
         return "radial_sector",center, self.max_range, global_rays, sector_box

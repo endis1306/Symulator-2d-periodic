@@ -1,7 +1,7 @@
 from __future__ import annotations
 import math
 from dataclasses import dataclass
-from typing import List
+from typing import List, Optional
 from sim.vectors.vec2d import Vec
 from sim.vectors.vec2dM import VecM
 
@@ -14,24 +14,40 @@ class Box:
     maxy: float
 
     @classmethod
-    def from_radial_sector(cls, center: VecM, r: float, start_angle: float, end_angle: float) -> Box:
+    def from_radial_sector(
+        cls,
+        center: VecM,
+        r: float,
+        start_angle: float,
+        end_angle: float,
+        *,
+        fov: Optional[float] = None,
+    ) -> Box:
         """
         Tworzy AABB obejmujący wycinek koła zdefiniowany przez kąty globalne.
         start_angle i end_angle w radianach.
         """
-        cx, cy = center
-        points = []
+        cx, cy = float(center[0]), float(center[1])
+        two_pi = 2.0 * math.pi
 
-        # 1. Dodaj centrum
-        points.append(center)
+        # Dla pełnego kąta (fov >= 2π) zwracamy pełny box koła r×r
+        if fov is not None and fov >= two_pi - 1e-12:
+            return cls(cx - r, cy - r, cx + r, cy + r)
 
-        # 2. Dodaj końce łuku
-        points.append((cx + r * math.cos(start_angle), cy + r * math.sin(start_angle)))
-        points.append((cx + r * math.cos(end_angle), cy + r * math.sin(end_angle)))
+        if end_angle < start_angle:
+            end_angle += two_pi
 
-        # 3. Sprawdź punkty ekstremalne (k * PI/2)
-        # Iterujemy po całkowitych wielokrotnościach PI/2 w zakresie kątów
-        step = math.pi / 2
+        if end_angle - start_angle >= two_pi - 1e-12:
+            return cls(cx - r, cy - r, cx + r, cy + r)
+
+        points: List[Vec] = [
+            (cx, cy),
+            (cx + r * math.cos(start_angle), cy + r * math.sin(start_angle)),
+            (cx + r * math.cos(end_angle), cy + r * math.sin(end_angle)),
+        ]
+
+        # Punkty ekstremalne dla wszystkich k * pi/2 w rozwiniętym przedziale [start_angle, end_angle]
+        step = math.pi / 2.0
         k_min = math.ceil(start_angle / step)
         k_max = math.floor(end_angle / step)
 
