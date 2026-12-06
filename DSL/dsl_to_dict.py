@@ -1,5 +1,9 @@
-from lark import Lark, Transformer, v_args
+import ast
+from functools import lru_cache
 import json
+
+from lark import Lark, Transformer, v_args
+from lark.exceptions import VisitError
 
 DSL_GRAMMAR = r"""
 ?start: world
@@ -32,7 +36,7 @@ block: "{" stmt* "}"
      | STRING  -> string
      | BOOLEAN -> boolean
 
-BOOLEAN.10: "true" | "false"
+BOOLEAN.10: /(true|false)\b/
 
 %import common.CNAME -> NAME
 %import common.SIGNED_NUMBER -> NUMBER
@@ -70,7 +74,7 @@ class DSLTransformer(Transformer):
         return self._process_block(stmts)
 
     def object_def(self, name, *stmts):
-        obj_id = str(name)[1:-1]
+        obj_id = ast.literal_eval(str(name))
         content = self._process_block(stmts)
         content["id"] = obj_id
         return ("object", content)
@@ -107,10 +111,10 @@ class DSLTransformer(Transformer):
 
     def number(self, n):
         s = str(n)
-        return float(s) if "." in s else int(s)
+        return float(s) if any(ch in s for ch in (".", "e", "E")) else int(s)
 
     def string(self, s):
-        return str(s)[1:-1]
+        return ast.literal_eval(str(s))
 
     def boolean(self, b):
         return str(b) == "true"
@@ -128,8 +132,12 @@ class DSLTransformer(Transformer):
 
             if key == "object":
                 res.setdefault("objects", []).append(val)
+                continue
 
-            elif key == "shape":
+            if key in res:
+                raise ValueError(f"Zduplikowany klucz '{key}' w bloku DSL.")
+
+            if key == "shape":
                 shape = normalize_call(val, name="shape")
                 res["shape"] = shape
 
@@ -156,14 +164,23 @@ class DSLTransformer(Transformer):
         return res
 
 
-def dsl_to_dict(text: str) -> dict:
-    parser = Lark(
+@lru_cache(maxsize=1)
+def _get_parser() -> Lark:
+    return Lark(
         DSL_GRAMMAR,
         parser="lalr",
-        propagate_positions=True
+        propagate_positions=True,
     )
-    tree = parser.parse(text)
-    return DSLTransformer().transform(tree)
+
+
+def dsl_to_dict(text: str) -> dict:
+    tree = _get_parser().parse(text)
+    try:
+        return DSLTransformer().transform(tree)
+    except VisitError as e:
+        if isinstance(e.orig_exc, ValueError):
+            raise e.orig_exc from e
+        raise
 
 
 if __name__ == "__main__":
