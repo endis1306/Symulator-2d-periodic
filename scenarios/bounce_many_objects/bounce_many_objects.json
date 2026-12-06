@@ -1,0 +1,538 @@
+{
+  "delta_t": 0.01,
+  "iterations": 4000,
+  "boundary_point": [
+    100.0,
+    80.0
+  ],
+  "log_file": "logs/bounce_many_objects.log.jsonl",
+  "boundary": {
+    "type": "walls",
+    "restitution": 0.0
+  },
+  "objects": [
+    {
+      "id": "e1_left",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        15.0,
+        12.0
+      ],
+      "velocityXY": [
+        8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 1.0,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "e1_right",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        55.0,
+        12.0
+      ],
+      "velocityXY": [
+        -8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 1.0,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "e05_left",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        15.0,
+        26.0
+      ],
+      "velocityXY": [
+        8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.5,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "e05_right",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        55.0,
+        26.0
+      ],
+      "velocityXY": [
+        -8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.5,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "e0_left",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        15.0,
+        40.0
+      ],
+      "velocityXY": [
+        8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.0,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "e0_right",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        55.0,
+        40.0
+      ],
+      "velocityXY": [
+        -8.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 4.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.0,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "heavy",
+      "shape": {
+        "type": "circle",
+        "r": 4.0
+      },
+      "positionXY": [
+        15.0,
+        54.0
+      ],
+      "velocityXY": [
+        5.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 64.0,
+        "mass": 8.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.8,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "light",
+      "shape": {
+        "type": "circle",
+        "r": 1.5
+      },
+      "positionXY": [
+        45.0,
+        54.0
+      ],
+      "velocityXY": [
+        -3.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 1.125,
+        "mass": 1.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.8,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "plank",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            5.0,
+            -1.5
+          ],
+          [
+            5.0,
+            1.5
+          ],
+          [
+            -5.0,
+            1.5
+          ],
+          [
+            -5.0,
+            -1.5
+          ]
+        ]
+      },
+      "positionXY": [
+        20.0,
+        68.0
+      ],
+      "velocityXY": [
+        4.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 27.25,
+        "mass": 3.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.7,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "hit_plank",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        45.0,
+        70.5
+      ],
+      "velocityXY": [
+        -4.0,
+        0.0
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 2.0,
+        "mass": 1.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.7,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "rock",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            5.0,
+            0.0
+          ],
+          [
+            2.5,
+            4.33
+          ],
+          [
+            -2.5,
+            4.33
+          ],
+          [
+            -5.0,
+            0.0
+          ],
+          [
+            -2.5,
+            -4.33
+          ],
+          [
+            2.5,
+            -4.33
+          ]
+        ]
+      },
+      "positionXY": [
+        85.0,
+        34.0
+      ],
+      "velocityXY": [
+        0.0,
+        0.0
+      ],
+      "theta": 0.3,
+      "omega": 0.0,
+      "static": true,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 100.0,
+        "mass": 5.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.9,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "shooter",
+      "shape": {
+        "type": "circle",
+        "r": 2.0
+      },
+      "positionXY": [
+        60.0,
+        34.0
+      ],
+      "velocityXY": [
+        7.0,
+        1.2
+      ],
+      "theta": 0.0,
+      "omega": 0.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 3.0,
+        "mass": 1.5
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.9,
+        "friction": 0.0
+      }
+    },
+    {
+      "id": "spinner",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            4.0,
+            0.0
+          ],
+          [
+            -2.0,
+            3.464
+          ],
+          [
+            -2.0,
+            -3.464
+          ]
+        ]
+      },
+      "positionXY": [
+        92.0,
+        76.0
+      ],
+      "velocityXY": [
+        -4.0,
+        -1.0
+      ],
+      "theta": 0.0,
+      "omega": 3.0,
+      "static": false,
+      "bodyParams": {
+        "drag_lin_forward": 0.005,
+        "drag_lin_side": 0.005,
+        "drag_rot": 0.005,
+        "I": 8.0,
+        "mass": 2.0
+      },
+      "engines": [],
+      "sensors": [],
+      "logic": {
+        "type": "static",
+        "params": {}
+      },
+      "collision": {
+        "mode": "bounce",
+        "restitution": 0.8,
+        "friction": 0.0
+      }
+    }
+  ]
+}

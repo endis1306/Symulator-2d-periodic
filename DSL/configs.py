@@ -1,5 +1,5 @@
-from typing import List, Tuple, Dict, Any, Literal, Union
-from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import List, Tuple, Dict, Any, Literal, Union, Optional
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 import math
 
 Vec2 = Tuple[float, float]
@@ -41,11 +41,34 @@ ShapeConfig = Union[CircleShapeConfig, PolygonShapeConfig]
 
 
 class BodyParamsConfig(BaseModel):
-    drag_lin_forward: float = Field(..., gt=0)
-    drag_lin_side: float = Field(..., gt=0)
+    drag_lin_forward: float = Field(..., ge=0)
+    drag_lin_side: float = Field(..., ge=0)
     drag_rot: float = Field(0.0, ge=0)
     I: float = Field(..., gt=0)
     mass: float = Field(..., gt=0)
+
+
+class CollisionConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["destroy", "bounce"] = "destroy"
+    restitution: float = Field(0.0, ge=0.0, le=1.0)
+    friction: float = Field(0.0, ge=0.0)
+
+
+class BoundaryConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["walls", "torus"] = "walls"
+    restitution: float = Field(0.0, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def validate_boundary_config(self):
+        if self.type == "torus":
+            raise ValueError("Boundary typu 'torus' jest jeszcze niezaimplementowane")
+        if self.restitution != 0.0:
+            raise ValueError("Boundary typu 'walls' w etapie 1 obsługuje wyłącznie restitution=0.0")
+        return self
 
 
 class RotorConfig(BaseModel):
@@ -142,6 +165,11 @@ class SimObjectConfig(BaseModel):
     sensors: List[SensorConfig] = Field(default_factory=list)
 
     logic: LogicConfig
+    collision: Optional[CollisionConfig] = None
+
+    def model_dump(self, **kwargs):
+        kwargs.setdefault("exclude_none", True)
+        return super().model_dump(**kwargs)
 
 
 class WorldConfig(BaseModel):
@@ -152,8 +180,13 @@ class WorldConfig(BaseModel):
         ...,
         description="Ścieżka do pliku logów (wymagana)"
     )
+    boundary: Optional[BoundaryConfig] = None
 
     objects: List[SimObjectConfig]
+
+    def model_dump(self, **kwargs):
+        kwargs.setdefault("exclude_none", True)
+        return super().model_dump(**kwargs)
 
     @field_validator("boundary_point")
     @classmethod

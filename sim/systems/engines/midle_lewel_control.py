@@ -83,14 +83,40 @@ def midle_lewel_control12(
     alpha_side = 0.25
     tau_yaw = 0.07
 
+    # estymacja przyspieszenia kątowego (domega)
+    domega = (object_omega - prev_omega) / max(dt, 1e-6)
+
+    # Jawny tryb „brak zamiaru” (|v| < eps): brak ciągu, wygaszanie omega,
+    # aktualizacja filtrów i zachowanie rate-limitu bez skoku przy powrocie zamiaru.
+    if distance_to_target < 1e-9:
+        omega_scale = clamp(abs(object_omega) / OMEGA_FULL, 0.0, 1.0)
+        yaw_damp = -2.0 * object_omega * clamp(omega_scale + 0.1, 0.0, 1.5)
+        domega_brake = -0.5 * domega if domega * object_omega > 0.0 else 0.0
+        u_yaw_raw = clamp(yaw_damp + domega_brake - 0.5 * object_omega, -0.95, 0.95)
+
+        alpha = dt / (tau_yaw + dt)
+        yaw_filt = alpha * u_yaw_raw + (1.0 - alpha) * yaw_filt
+        vel_side_filt = (1.0 - alpha_side) * vel_side_filt
+
+        u_yaw = clamp(yaw_filt, prev_u_yaw - MAX_DU_YAW, prev_u_yaw + MAX_DU_YAW)
+        u_thrust = clamp(0.0, prev_u_thrust - MAX_DU_THRUST, prev_u_thrust + MAX_DU_THRUST)
+
+        state.update({
+            "mode": "idle",
+            "u_yaw": u_yaw,
+            "u_thrust": u_thrust,
+            "u_yaw_filtered": yaw_filt,
+            "vel_side_filtered": vel_side_filt,
+            "prev_vel_err": 0.0,
+            "prev_omega": object_omega,
+        })
+        return u_thrust, u_yaw
+
     # filtr prędkości bocznej (anizotropia)
     vel_side_filt = (
         alpha_side * vel_side
         + (1.0 - alpha_side) * vel_side_filt
     )
-
-    # estymacja przyspieszenia kątowego (domega)
-    domega = (object_omega - prev_omega) / max(dt, 1e-6)
 
     # ==================================================
     # BŁĄD KIERUNKU + PREDYKCJA KĄTA

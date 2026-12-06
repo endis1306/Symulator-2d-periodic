@@ -1,10 +1,11 @@
 from __future__ import annotations
 from dataclasses import field, dataclass
-from typing import Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING, List, Any
 from sim.geometry.shape import Shape, moved_shape_to_dict
 from sim.systems.engines.engines_control import EnginesControl
 from sim.systems.sensors.sensors_control import SensorsControl
 from sim.core.body_params import BodyParams
+from sim.systems.collisions.types import CollisionParams, CollisionInfo
 from sim.systems.logic.logic import Logic
 from sim.systems.physics.physics import Physics
 from sim.vectors.vec2dM import *
@@ -29,6 +30,7 @@ class SimObject:
     alpha: float = 0 #radiany
 
     bodyParams: BodyParams = field(default_factory=BodyParams)
+    collisionParams: CollisionParams = field(default_factory=CollisionParams)
     enginesControl: EnginesControl = field(default_factory=EnginesControl)
     sensorsControl: SensorsControl = field(default_factory=SensorsControl)
     logic: Logic = field(default_factory=Logic)
@@ -42,6 +44,7 @@ class SimObject:
 
     _cached_pos_theta: Tuple[Vec, float] = field(init=False, default=None)
     _cached_moved: Any = field(init=False, default=None)
+    _frame_collisions: List[CollisionInfo] = field(init=False, default_factory=list)
 
 
     def sync(self):
@@ -70,6 +73,8 @@ class SimObject:
             raise TypeError("Pole 'alpha' musi być liczbą.")
         if not isinstance(self.static, bool):
             raise TypeError("Pole 'static' musi być typu bool.")
+        if not isinstance(self.collisionParams, CollisionParams):
+            raise TypeError("Pole 'collisionParams' musi być typu CollisionParams.")
 
         shape_spec = {
             "sync": {"callable": True},
@@ -149,13 +154,20 @@ class SimObject:
         engines_spec = self.enginesControl.get_engines_spec()
         sensors_spec = self.sensorsControl.get_sensors_spec()
 
-        return {
+        spec = {
             "id": self.id,
             "shape": shape_spec,
             "body_params": body_params,
             "engines": engines_spec,
             "sensors": sensors_spec,
         }
+        if self.collisionParams.mode != "destroy":
+            spec["collision"] = {
+                "mode": self.collisionParams.mode,
+                "restitution": self.collisionParams.restitution,
+                "friction": self.collisionParams.friction,
+            }
+        return spec
 
     def to_state_dict(self) -> dict:
         """
@@ -313,6 +325,20 @@ class SimObject:
 
     def on_collision(self, other):
         self.destroy()
+
+    def clear_frame_collisions(self) -> None:
+        self._frame_collisions.clear()
+
+    def record_collision(self, info: CollisionInfo) -> None:
+        if not isinstance(info, CollisionInfo):
+            raise TypeError(f"Oczekiwano CollisionInfo, otrzymano {type(info).__name__}.")
+        self._frame_collisions.append(info)
+
+    def has_collided(self) -> bool:
+        return len(self._frame_collisions) > 0
+
+    def get_collisions(self) -> List[CollisionInfo]:
+        return list(self._frame_collisions)
 
     def on_removed(self):
         self.remove()

@@ -1,0 +1,355 @@
+# ====================================================================
+# Scenariusz demonstracyjny odbić: bounce_many_objects
+#
+# Wymaga zaimplementowanych PR 1-5 z docs/ODBICIA_PROJEKT.md:
+#  - blok "collision { mode: ...; restitution: ...; }" w obiekcie,
+#  - blok "boundary { type: ...; restitution: ...; }" w świecie (sekcja 3.7).
+# Wszystkie kształty są WYPUKŁE, więc nie wymaga fali 3 (convex).
+# Pierwsze zderzenia w rzędach 1-5 są przewidywalne (patrz komentarze);
+# dalsze trajektorie (strzelec, trójkąt, kule po odbiciach) są chaotyczne.
+# ====================================================================
+world {
+  delta_t: 0.01;
+  iterations: 4000;
+  boundary_point: [100, 80];
+  log_file: "logs/bounce_many_objects.log.jsonl";
+
+  boundary {
+    type: "walls";
+    restitution: 0.0;
+  }
+
+  # RZĄD 1: czołowe, równe masy, e = 1.0 (idealnie sprężyste: wymiana prędkości)
+  object "e1_left" {
+    positionXY: [15, 12];
+    velocityXY: [8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 1.0;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # (partner rzędu 1)
+  object "e1_right" {
+    positionXY: [55, 12];
+    velocityXY: [-8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 1.0;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # RZĄD 2: czołowe, równe masy, e = 0.5 (częściowo sprężyste)
+  object "e05_left" {
+    positionXY: [15, 26];
+    velocityXY: [8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.5;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # (partner rzędu 2)
+  object "e05_right" {
+    positionXY: [55, 26];
+    velocityXY: [-8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.5;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # RZĄD 3: czołowe, równe masy, e = 0.0 (idealnie niesprężyste: zlepione, stoją)
+  object "e0_left" {
+    positionXY: [15, 40];
+    velocityXY: [8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.0;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # (partner rzędu 3)
+  object "e0_right" {
+    positionXY: [55, 40];
+    velocityXY: [-8, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                4.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.0;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # RZĄD 4: ciężka kula uderza w lekką, e = 0.8 (lekka odlatuje szybciej)
+  object "heavy" {
+    positionXY: [15, 54];
+    velocityXY: [5, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 4.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                64.0;
+      mass:             8.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.8;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # (partner rzędu 4)
+  object "light" {
+    positionXY: [45, 54];
+    velocityXY: [-3, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 1.5);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                1.125;
+      mass:             1.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.8;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # RZĄD 5: kula uderza w koniec deski poza osią środka masy: deska się obraca
+  object "plank" {
+    positionXY: [20, 68];
+    velocityXY: [4, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: polygon(
+      points = [
+        [   5.000,   -1.500],
+        [   5.000,    1.500],
+        [  -5.000,    1.500],
+        [  -5.000,   -1.500]
+      ]
+    );
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                27.25;
+      mass:             3.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.7;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # (partner rzędu 5, trafia poza osią)
+  object "hit_plank" {
+    positionXY: [45, 70.5];
+    velocityXY: [-4, 0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                2.0;
+      mass:             1.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.7;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # PRZESZKODA STATYCZNA: sześciokąt, kule odbijają się od niej
+  object "rock" {
+    positionXY: [85, 34];
+    velocityXY: [0, 0];
+    theta: 0.3;
+    omega: 0.0;
+    static: true;
+    shape: polygon(
+      points = [
+        [   5.000,    0.000],
+        [   2.500,    4.330],
+        [  -2.500,    4.330],
+        [  -5.000,    0.000],
+        [  -2.500,   -4.330],
+        [   2.500,   -4.330]
+      ]
+    );
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                100.0;
+      mass:             5.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.9;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # STRZELEC: leci w przeszkodę statyczną i odbija się z e = 0.9
+  object "shooter" {
+    positionXY: [60, 34];
+    velocityXY: [7, 1.2];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+    shape: circle(r = 2.0);
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                3.0;
+      mass:             1.5;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.9;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+
+  # WIRUJĄCY TRÓJKĄT: leci przez scenę, obracając się, i zderza się z kolejnymi obiektami
+  object "spinner" {
+    positionXY: [92, 76];
+    velocityXY: [-4, -1];
+    theta: 0.0;
+    omega: 3.0;
+    static: false;
+    shape: polygon(
+      points = [
+        [   4.000,    0.000],
+        [  -2.000,    3.464],
+        [  -2.000,   -3.464]
+      ]
+    );
+    bodyParams {
+      drag_lin_forward: 0.005;
+      drag_lin_side:    0.005;
+      drag_rot:         0.005;
+      I:                8.0;
+      mass:             2.0;
+    }
+    collision {
+      mode: "bounce";
+      restitution: 0.8;
+    }
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+}

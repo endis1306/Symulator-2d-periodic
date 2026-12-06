@@ -1,0 +1,37 @@
+world {
+  delta_t: 0.01;
+  iterations: 1000;
+  boundary_point: [40, 30];
+  log_file: "logs/ball_in_box.log.jsonl";
+  boundary {
+    type: "walls";
+    restitution: 0.0;
+  }
+
+  object "ball" {
+    positionXY: [20, 15];
+    velocityXY: [25.0, 12.0];
+    theta: 0.0;
+    omega: 0.0;
+    static: false;
+
+    shape: circle(r = 3.0);
+
+    bodyParams {
+      drag_lin_forward: 0.0;
+      drag_lin_side:    0.0;
+      drag_rot:         0.0;
+      I:                4.5;
+      mass:             1.0;
+    }
+
+    collision {
+      mode: "bounce";
+      restitution: 1.0;
+    }
+
+    engines: [];
+    sensors: [];
+    logic: static();
+  }
+}
