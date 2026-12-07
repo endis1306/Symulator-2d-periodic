@@ -45,7 +45,8 @@ regresyjny, który bez poprawki by padał; (h) wykonaj TYLKO wybrany wariant,
 nie dokładaj zmian spoza zakresu; (i) geometria: styk (brzeg) NIE jest kolizją
 ani „wewnątrz”; kolizja ⇔ głębokość przenikania > eps (eps = 1e-9); wariant
 otwarty/domknięty dokładnie wg tabeli w sekcji A1 (jedyny dozwolony wyjątek od
-(c) to przypadki styku). Na końcu pokaż wynik pytest.
+(c) to przypadki styku). Granica świata (is_outside) jest
+domknięta, a bounce bez boundary poza światem jest niszczony (sekcja A2). Na końcu pokaż wynik pytest.
 ```
 
 ### 0.3 Spis
@@ -66,8 +67,18 @@ otwarty/domknięty dokładnie wg tabeli w sekcji A1 (jedyny dozwolony wyjątek o
 | 16 | Mikro-wydajność (logger, rotor, silniki) | wydajność | niska | częściowo |
 | 17 | Cykle referencji, `drop()` | zasoby | średnia | tak |
 | A1 | Reguła otwarta/domknięta per funkcja (D1, D2) | poprawność | wysoka | zatwierdzone; wybór API (A1) |
-| A2 | `Boundary.is_outside` (D5) | poprawność/architektura | średnia | zatwierdzone; A2b otwarte |
+| A2 | `Boundary.is_outside` (D5), `bounce` bez `boundary` | poprawność/architektura | średnia | zatwierdzone |
 | A3 | Początek układu ściśle wewnątrz, wirniki na brzegu (D3, D4) | poprawność | średnia | zatwierdzone |
+
+### 0.4 Zgodność z równoległością i GPU
+
+Ocena z lektury kodu, bez pomiarów. Przy każdej zmianie (także nowej) ma być linia **GPU/równoległość**.
+
+- **Równoległe światy na CPU** (osobny proces na świat): większość zmian jest neutralna. Świat należy budować wewnątrz procesu, bo domknięcia i lambdy logiki nie dają się serializować przez `pickle`.
+- **GPU**: wymaga stanu w tablicach, np. `(światy, obiekty, 2)`, stałych rozmiarów z dopełnieniem i masek zamiast `if`, list i obiektów. Rdzeń fizyki, kolizji i sensorów trzeba będzie napisać od nowa; obecny kod posłuży jako wzorzec do testów.
+- **float32**: `eps = 1e-9` nie działa przy współrzędnych rzędu 100 (krok liczby to ok. 7.6e-6). Tolerancja musi zależeć od typu i skali albo trzeba liczyć w float64.
+- **Solver**: sekwencyjne impulsy z sortowaniem kontaktów nie przenoszą się wprost na GPU (potrzebny Jacobi lub kolorowanie grafu), a wyniki będą inne. Żaden punkt tego nie obejmuje.
+- Port GPU porównywać z CPU z tolerancją, nie bit w bit.
 
 ---
 
@@ -83,13 +94,15 @@ Sekcja dopisana po Twoich decyzjach. Zadania A1–A3 wyprzedzają punkty 9, 13, 
 | D2 | Reguła otwarta/domknięta jest przypisana **per funkcja** (tabela w A1). |
 | D3 | Wirniki mogą leżeć na brzegu kształtu obiektu (montaż: reguła domknięta). |
 | D4 | Początek układu wielokąta musi leżeć ściśle we wnętrzu. Na brzegu → `ValueError`. |
-| D5 | Granica świata, wariant B: decyzję „poza światem” podejmuje `Boundary.is_outside(box)` (reguła otwarta). Przyszły `TorusBoundary` zwróci zawsze `False`. |
+| D5 | Granica świata: decyzję „poza światem” podejmuje `Boundary.is_outside(box)`; reguła domknięta (styk = w świecie). Przyszły `TorusBoundary` zwróci zawsze `False`. |
 
 Zmiana zasady (c) z nagłówka 0.2: ścieżka `destroy` ma działać jak dotąd **poza przypadkami styku**. Log referencyjny (pełne 3500 kroków, zniszczenie w kroku 3002) ma pozostać bez zmian.
 
 ---
 
 ### A1. Reguła otwarta/domknięta per funkcja
+
+**GPU/równoległość:** częściowo zgodne. Reguły `<`/`<=` łatwo zapisać jako maski. Ryzyko: stała `GEOM_EPS = 1e-9` w float32; trzymać ją w jednym miejscu i pozwolić zależeć od typu.
 
 **Pliki:** `sim/utils/collision_helpers.py`, `sim/systems/collisions/contact.py`, `sim/systems/collisions/boundary.py`, `sim/geometry/shape.py`, `sim/systems/engines/engines_control.py`.
 
@@ -107,7 +120,7 @@ Zmiana zasady (c) z nagłówka 0.2: ścieżka `destroy` ma działać jak dotąd 
 | `_contact_circle_polygon`, gałąź „środek wewnątrz” | **domknięta** (`point_in_poly_closed`) | Środek koła na krawędzi ma dostać normalną tej krawędzi, a nie arbitralne `(1, 0)`. |
 | `_pick_poly_contact_point` | **domknięta** | Wierzchołki podparcia leżące na brzegu drugiego kształtu mają się liczyć. |
 | `WallBoundary.wall_contacts` | otwarta: `depth > eps` | Patrz 8b. |
-| `Boundary.is_outside` | otwarta | Patrz A2. |
+| `Boundary.is_outside` | domknięta | Wyjątek od D1, patrz A2. |
 | `ray_intersect_aabb/circle/polygon` (trafienie) | domknięta (`-eps <= u <= 1 + eps`) | Promień ma trafiać w powierzchnię, także w wspólny wierzchołek krawędzi. |
 | `ray_intersect_polygon`, test „początek wewnątrz” | **domknięta** | Sensor leżący na powierzchni nie widzi tego obiektu, tak jak dla koła (`t0 > eps` odrzuca trafienie w t ≈ 0). Spójne zachowanie koło/wielokąt. |
 | `segments_intersect` (walidacja samoprzecięć w `Polygon`, `check_vertices_on_nonadjacent_edges`) | domknięta | Wierzchołek leżący na innej krawędzi ma być odrzucony. |
@@ -134,7 +147,7 @@ Zmiana zasady (c) z nagłówka 0.2: ścieżka `destroy` ma działać jak dotąd 
 | B. Stara nazwa = domknięta (alias), nowa `_open` | 5 | 5 | 5 | 3 | 3 | Najmniej zmian, ale stara nazwa cicho zachowuje inne znaczenie, łatwo użyć niewłaściwej. |
 | C. Jedna funkcja z parametrem `boundary_inclusive: bool` | 4 | 5 | 4 | 4 | 3 | Mniej funkcji, ale łatwo pomylić wartość domyślną. |
 
-**Decyzja A1:** `[ ]`
+**Decyzja A1:** `[A]`
 
 #### Prompt
 
@@ -155,53 +168,66 @@ różni, zatrzymaj się i opisz różnicę.
 
 ---
 
-### A2. `Boundary.is_outside` (D5)
+### A2. `Boundary.is_outside` (D5) i `bounce` bez `boundary`
+
+**GPU/równoległość:** zgodne. `is_outside` to cztery porównania, a `protected` to maska logiczna. Domknięta reguła bez `eps` nie dodaje problemu tolerancji.
 
 **Pliki:** `sim/systems/collisions/boundary.py`, `sim/core/world.py`.
 
+#### Decyzje
+
+- Granica świata jest **domknięta**: obiekt na granicy (także stykający się z nią z zewnątrz) jest nadal w świecie, tak jak dotąd. To świadomy wyjątek od D1.
+- Poza światem ⇔ `not world_box.intersects(box)`, bez `eps`.
+- Obiekt `bounce` bez `boundary`, który wyleci poza świat, jest niszczony.
+- A2b: zamknięte. Z `boundary` i bez niej obowiązuje ta sama reguła.
+
 #### Stan w kodzie [LEKTURA]
 
-W `World` decyzja „obiekt poza światem” występuje czterokrotnie jako `not self.world_box.intersects(s1[-1])` (`check_and_destroy_initial_collisions`: gałąź bez `bounce` i z `bounce`; `next_state`: gałąź bez `bounce` i z `bounce`). Przy torusie żadne z nich nie może niszczyć obiektów.
+Warunek `not self.world_box.intersects(...)` występuje w `World` cztery razy. W `next_state`, w gałęzi z `bounce`, obiekty `bounce` są pomijane także przy `boundary is None`, więc mogą wylecieć i być dalej symulowane. Na starcie taki obiekt poza światem jest niszczony.
 
 #### Do wykonania
 
 - [ ] Dodać `is_outside(box: Box) -> bool` do protokołu `Boundary`.
-- [ ] `WallBoundary.is_outside`: poza światem ⇔ nakładanie boxa na `world_box` ≤ `eps` w którejś osi, tzn. `min(box.maxx, maxx) − max(box.minx, minx) <= eps` lub to samo dla `y`.
-- [ ] `World._is_outside(box)`: gdy `boundary is not None` → `boundary.is_outside(box)`, w przeciwnym razie zachowanie według A2b.
-- [ ] Zastąpić cztery wystąpienia `not world_box.intersects(...)`.
-- [ ] Przyszły `TorusBoundary.is_outside` → zawsze `False` (zapisać w komentarzu/dokumentacji protokołu).
-- [ ] Testy: obiekt `destroy` stykający się z zewnątrz ze ścianą (`WallBoundary`) → zniszczony; obiekt nachodzący o 1e-6 → żyje; `bounce` poza światem z `boundary` nadal nie niszczony.
+- [ ] `WallBoundary.is_outside`: `return not self.world_box.intersects(box)`.
+- [ ] `World._is_outside(box)`: gdy `boundary is not None` → `boundary.is_outside(box)`, inaczej `not self.world_box.intersects(box)`.
+- [ ] Zastąpić cztery wystąpienia warunku wywołaniem `_is_outside`.
+- [ ] W `next_state`, w gałęzi z `bounce`:
 
-#### Warianty A2b: świat bez sekcji `boundary`
+```python
+protected = obj1.static or (
+    obj1.collisionParams.mode == "bounce" and self.boundary is not None
+)
+if not protected and self._is_outside(s1[-1]):
+    destroy_events.append((1, obj1, None))
+```
 
-| Wariant | Wyd. | Pam. | Złoż. | Popr. | Arch. | Uzasadnienie |
-|---|---|---|---|---|---|---|
-| A. Zostaje stare domknięte `not world_box.intersects` (styk z zewnątrz = jeszcze w świecie) | 5 | 5 | 5 | 3 | 4 | Zachowuje log referencyjny z definicji. Wyjątek od D1, zapisany w kodzie komentarzem. |
-| B. Również reguła otwarta | 5 | 5 | 4 | 4 | 5 | Spójne w całym projekcie. Wymaga potwierdzenia, że log referencyjny się nie zmienia [POMIAR]. |
+- [ ] Przyszły `TorusBoundary.is_outside` → zawsze `False` (zapisać w dokumentacji protokołu).
 
-Proponowany tryb pracy: A teraz, B po porównaniu pełnego logu. Decyzja do Ciebie.
+#### Testy
 
-**Decyzja A2b:** `[ ]`
+- [ ] Obiekt stykający się z granicą z zewnątrz → żyje.
+- [ ] Obiekt `destroy` cały poza światem o 1e-6 → zniszczony.
+- [ ] Bardzo mały obiekt wewnątrz świata → żyje.
+- [ ] `bounce` bez `boundary` wylatuje w trakcie symulacji → zniszczony.
+- [ ] `bounce` z `boundary` poza światem → nie jest niszczony.
+- [ ] `static` poza światem → nie jest niszczony.
 
 #### Prompt
 
 ```
 [nagłówek 0.2]
-Zadanie: dodaj Boundary.is_outside(box) (sim/systems/collisions/boundary.py) i
-użyj go w World. Reguła otwarta: poza światem ⇔ nakładanie boxa na world_box
-<= eps w którejś osi. World._is_outside(box): przy boundary is not None woła
-boundary.is_outside; bez boundary — wariant A2b <A|B>. Zastąp cztery wystąpienia
-`not self.world_box.intersects(...)` w check_and_destroy_initial_collisions i
-next_state (obie gałęzie każdej). Obiekty bounce z boundary nadal nie są niszczone
-za wyjście poza world_box. Dla przyszłego TorusBoundary udokumentuj w protokole,
-że is_outside zawsze zwraca False. Testy: styk z zewnątrz → zniszczony
-(WallBoundary), nachodzenie 1e-6 → żyje, bounce z boundary poza światem → żyje.
-Pełny log seek_complex_scene bez zmian.
+Zadanie: wykonaj sekcję A2 dokumentu NAPRAWA_PROJEKT.md. Granica świata jest
+domknięta (styk = w świecie, bez eps). Dodaj Boundary.is_outside i
+World._is_outside, zastąp cztery wystąpienia `not self.world_box.intersects(...)`.
+W gałęzi bounce next_state niszcz obiekt bounce poza światem, gdy boundary is None.
+Dodaj testy z sekcji A2. Log referencyjny seek_complex_scene bez zmian.
 ```
 
 ---
 
 ### A3. Początek układu ściśle wewnątrz; wirniki na brzegu (D3, D4)
+
+**GPU/równoległość:** neutralne. Walidacja działa tylko przy budowie świata, na CPU.
 
 **Pliki:** `sim/geometry/shape.py`, `sim/systems/engines/engines_control.py`, `tests/test_collisions_convex.py`.
 
@@ -239,6 +265,8 @@ wierzchołku/na krawędzi → ValueError; wirnik na brzegu kształtu → sync OK
 
 ## 5. `restore_from_state` odtwarza stan niepełny
 
+**GPU/równoległość:** wariant B pomaga, jeśli stan jest płaski (łatwy zbiorczy reset wielu światów). A neutralny, C i D nie pomagają.
+
 **Pliki:** `sim/core/world.py`, `sim/core/sim_object.py`, `sim/systems/engines/engines_control.py`, `sim/systems/engines/rotor.py`.
 
 ### Stan w kodzie [LEKTURA]
@@ -274,7 +302,7 @@ Dla scenariusza referencyjnego dron ma silniki, więc brak `rotor_omega`/filtró
 
 Połączenie B (RL, dokładne) z C (wznowienie z pliku logu, przybliżone) jest możliwe, ale podwaja powierzchnię API.
 
-**Decyzja 5a:** `[ ]`
+**Decyzja 5a:** `[B]`
 
 ### Warianty 5b: `check_and_destroy_initial_collisions` w restore
 
@@ -284,7 +312,7 @@ Połączenie B (RL, dokładne) z C (wznowienie z pliku logu, przybliżone) jest 
 | B. Parametr, domyślnie `True` (zgodność wsteczna) | 5 | 5 | 5 | 3 | 5 | Nie zmienia nic, kto zna problem, ustawia `False`. |
 | C. Usunąć wywołanie całkiem | 5 | 5 | 5 | 3 | 3 | Zepsuje restore do klatki startowej z nakładaniem (świeży świat). |
 
-**Decyzja 5b:** `[ ]`
+**Decyzja 5b:** `[B]`
 
 ### Prompt
 
@@ -304,6 +332,8 @@ z silnikami; restore na klatce po zniszczeniach nie duplikuje zdarzeń.
 ---
 
 ## 6. Orientacja wielokąta wyznaczana wachlarzem od (0,0)
+
+**GPU/równoległość:** pomaga (A): wsadowy SAT wymaga jednej orientacji. Koszt tylko przy budowie.
 
 **Plik:** `sim/geometry/shape.py` (`Polygon._validate_and_ensure_ccw`).
 
@@ -326,7 +356,7 @@ Krok 4 liczy `cross(p0 − O, p1 − O)` względem początku układu i odwraca l
 | B. Zostawić wachlarz, dodać asercję zgodności z `signed_area` (rzuca, gdy się różnią) | 5 | 5 | 4 | 3 | 4 | Odrzuca poprawne kształty, które dziś działają. |
 | C. Wymagać CCW od użytkownika i rzucać błąd dla CW (bez odwracania) | 5 | 5 | 5 | 4 | 2 | Ryzyko złamania istniejących scenariuszy w CW; zmiana kontraktu. |
 
-**Decyzja:** `[ ]`
+**Decyzja:** `[A]`
 
 ### Prompt
 
@@ -344,6 +374,8 @@ bez zmian.
 ---
 
 ## 7. Ear clipping i Hertel–Mehlhorn
+
+**GPU/równoległość:** 7a-A pomaga: mniej zdegenerowanych części to mniej dopełniania tablic. 7b neutralne, bo rozkład liczony jest raz na CPU.
 
 **Plik:** `sim/systems/collisions/convex.py`.
 
@@ -367,7 +399,7 @@ To pozycja o niskim priorytecie; rozkład liczony jest raz w konstruktorze.
 | Wariant | Wyd. | Pam. | Złoż. | Popr. | Arch. | Uzasadnienie |
 |---|---|---|---|---|---|---|
 | A. Odfiltrować trójkąty \|pole\| ≤ eps po triangulacji i usunąć współliniowe wierzchołki części po scaleniu | 4 | 4 | 4 | 5 | 5 | Lokalna zmiana w `convex.py`, suma pól zachowana. |
-| B. Tylko przebieg ścisły; przy braku ucha rzucać `ValueError` | 5 | 5 | 5 | 3 | 4 | Odrzuca niektóre poprawne wielokąty. |
+| B. Tylko przebieg ścisły; przy braku ucha rzucać `ValueError` | 5 | 5 | 5 | 3 | 4 |  |
 | C. Biblioteka (`mapbox_earcut`/`shapely`) | 4 | 3 | 4 | 4 | 2 | Nowa zależność, inne zachowanie numeryczne, inny kod do testów. |
 | D. Nic (gdy test pokaże brak skutków) | 5 | 5 | 5 | 3 | 5 | Uzasadnione tylko po pomiarze. |
 
@@ -399,6 +431,8 @@ Moduł nie może zawierać napisów "World"/"SimObject".
 ---
 
 ## 8. Zdarzenia kolizji bez impulsu, tolerancja ściany, duplikat `apply`
+
+**GPU/równoległość:** 8a-C to redukcja `max` po iteracjach, da się zwektoryzować. 8b-B lepsze dla float32, o ile próg uwzględni typ. 8c-A i B zostawiają jedną ścieżkę do przeniesienia.
 
 **Pliki:** `sim/systems/collisions/resolver.py`, `boundary.py`, `tests/test_collisions_boundary.py`.
 
@@ -467,6 +501,8 @@ test_ball_in_box_thousand_steps. Test regresyjny: obiekt spoczywający przy ści
 
 ## 9. Kruchość `collision_helpers.py`
 
+**GPU/równoległość:** jawna obsługa równoległego promienia pomaga (maska zamiast NaN). 9.3-A (odległość geometryczna) łatwiej skalować do float32. Importy neutralne.
+
 **Plik:** `sim/utils/collision_helpers.py`.
 
 ### Stan w kodzie [LEKTURA]
@@ -512,6 +548,8 @@ symulację seek_complex_scene (3500 kroków) przed i po zmianie i porównaj logi
 ---
 
 ## 10. Niespójności walidacji i drobne błędy
+
+**GPU/równoległość:** neutralne. 10c: zapis zdarzeń powinien dać się wyłączyć, bo to praca po stronie CPU.
 
 **Pliki:** `sim/systems/sensors/sensor.py`, `sim/utils/views.py`, `sim/systems/logic/logic_loader.py`, `DSL/configs.py`, `DSL/dsl_to_validated_json.py`, `dsl_to_json.py`, `sim/builders/build_world.py`.
 
@@ -593,6 +631,8 @@ JSON. Dodaj test dla każdego punktu (np. literówka w kluczu obiektu → błąd
 
 ## 11. Ładowanie kodu z konfiguracji
 
+**GPU/równoległość:** allowlista neutralna. Funkcja `custom` wołana osobno dla obiektu blokuje GPU; polityka będzie potrzebować interfejsu wsadowego.
+
 **Plik:** `sim/systems/logic/logic_loader.py`.
 
 ### Stan w kodzie [LEKTURA]
@@ -636,6 +676,8 @@ Opisz w README, jak rozszerzyć listę (np. dla polityki PPO).
 ---
 
 ## 12. Widoki logiki N² na krok
+
+**GPU/równoległość:** A pomaga koncepcyjnie (jeden snapshot na krok). Leniwe widoki (C) i słownik z 12b to optymalizacje CPU, które przy GPU zastąpi tablica obserwacji.
 
 **Pliki:** `sim/systems/logic/logic_functions.py`, `sim/utils/views.py`, `sim/systems/logic/logic.py`, `sim/core/world.py`.
 
@@ -693,6 +735,8 @@ przed/po. Test: wynik dla N=10 identyczny ze starą ścieżką (pozycje po 100 k
 
 ## 13. `Sensor.scan`
 
+**GPU/równoległość:** A i B przyspieszają CPU; wczesne odrzucanie na GPU staje się maską. C (numpy) jest najbliżej GPU, ale wymaga stałych rozmiarów. D neutralne lub gorsze.
+
 **Pliki:** `sim/systems/sensors/sensor.py`, `sim/utils/collision_helpers.py`.
 
 ### Stan w kodzie [LEKTURA]
@@ -736,6 +780,8 @@ Istniejące tests/test_sensor_scan.py zielone. Dodaj tools/bench_sensor.py
 ---
 
 ## 14. `point_in_poly` i detekcja `destroy`
+
+**GPU/równoległość:** 14a-A i B to optymalizacje CPU, do przepisania na GPU. 14b-B (części wypukłe i SAT) jest wyraźnie lepsze: jeden algorytm i tablice z dopełnieniem. 14b-D utrwala rozgałęziony kod.
 
 **Plik:** `sim/utils/collision_helpers.py`.
 
@@ -797,6 +843,8 @@ Nie zmieniaj zachowania ścieżki destroy.
 ---
 
 ## 15. Ścieżka `bounce` w `World.next_state` i solverze
+
+**GPU/równoległość:** cache (15.1) i zbiór „brudnych” ciał (15.3-B) są tylko dla CPU. Przy małym N pełne O(n²) (15.2-A) najlepiej pasuje do GPU; sweep-and-prune i siatka są trudniejsze.
 
 **Pliki:** `sim/core/world.py`, `sim/core/sim_object.py`, `sim/systems/collisions/resolver.py`.
 
@@ -876,6 +924,8 @@ przed/po.
 
 ## 16. Mikro-wydajność
 
+**GPU/równoległość:** 16.2-A (czysta funkcja rotora) łatwo zwektoryzować. Logger to wejście/wyjście CPU, w treningu wyłączać. 16.3 neutralne.
+
 **Pliki:** `sim/utils/logger.py`, `sim/builders/logger_builder.py`, `sim/systems/engines/rotor.py`, `sim/systems/engines/engines_control.py`.
 
 ### 16.1 Logger [LEKTURA]
@@ -931,6 +981,8 @@ wszystkie klatki.
 ---
 
 ## 17. Cykle referencji i niewołane `drop()`
+
+**GPU/równoległość:** neutralne dla procesów równoległych. Wariant C (stan przekazywany w wywołaniu) jest najbliżej stanu w tablicach; A to rozwiązanie przejściowe.
 
 **Pliki:** `sim/core/sim_object.py`, `sim/core/world.py`, `sim/geometry/shape.py`, `sim/systems/sensors/sensor.py`, `sim/systems/sensors/sensors_control.py`, `sim/systems/engines/*`, `sim/systems/logic/logic.py`, `sim/systems/physics/physics.py`, `simulator.py`.
 
@@ -1000,7 +1052,7 @@ Proponowane grupy PR-ów (małe, osobno weryfikowalne):
 
 | PR | Zakres | Zmienia zachowanie symulacji? |
 |---|---|---|
-| N0 | A3, A2 | tak (początek układu na brzegu, styk z granicą) |
+| N0 | A3, A2 | tak (początek układu na brzegu, `bounce` bez `boundary`) |
 | N1 | 9, 10 (jednoznaczne podpunkty) | nie |
 | N1b | A1 | tylko przypadki styku |
 | N2 | 6, 7 | nie (powinno) |
@@ -1046,7 +1098,7 @@ Kryterium akceptacji każdego PR-a: 83 testy zielone + nowe testy + log referenc
 | 16.3 | `update` bez silników | B, chyba że log się nie zmienia | |
 | 17 | cykl życia | E po pomiarze | |
 | A1 | API reguły otwarta/domknięta | A | |
-| A2b | granica bez sekcji `boundary` | A teraz, B po porównaniu pełnego logu | |
+| A2b | granica bez sekcji `boundary` | | zamknięte: reguła domknięta w obu przypadkach |
 | D1–D5 | decyzje projektowe | | zatwierdzone |
 
 ---
